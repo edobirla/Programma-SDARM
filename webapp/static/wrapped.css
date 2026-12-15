@@ -1,0 +1,57 @@
+/* Riepilogo dell'anno. Orizzontale, a tutto schermo; tutto in cqh/cqw così le miniature sono identiche */
+.wr { --bg: #14235c; --ink: #fff; --one: #2b48b8; --two: #86a8ff; position: absolute; inset: 0; overflow: hidden; box-sizing: border-box; padding: 9cqh 7cqw; display: flex; flex-direction: column; justify-content: center;
+  background: var(--bg); color: var(--ink); font-family: -apple-system, system-ui, 'Helvetica Neue', sans-serif; text-align: left; line-height: 1.1; }
+.wr.b { --bg: #0c4348; --one: #14686c; --two: #7fe3cf; }
+.wr.c { --bg: #f3ead9; --ink: #2c2118; --one: #e6d5b5; --two: #c0532f; }
+.wr.d { --bg: #4b1a4f; --one: #74307a; --two: #f3b1e6; }
+.wr.e { --bg: #1d3b25; --one: #2f6140; --two: #b3e59a; }
+.wr.f { --bg: #dfe9f7; --ink: #14264a; --one: #c3d5ef; --two: #2f62c9; }
+.wr.g { --bg: #601d2b; --one: #8b3143; --two: #ffb3a5; }
+.wr.h { --bg: #101a3c; --one: #1e2f69; --two: #f0d08a; }
+/* tre cerchi per scheda, sempre a destra e dietro al testo */
+.wr > i { position: absolute; border-radius: 50%; width: 92cqh; height: 92cqh; right: -22cqh; top: 4cqh; background: var(--one); }
+.wr > i + i { width: 62cqh; height: 62cqh; right: -7cqh; top: 19cqh; background: none; border: .5cqh solid var(--two); opacity: .55; box-sizing: border-box; }
+.wr > i + i + i { width: 9cqh; height: 9cqh; right: 49cqh; top: 70cqh; background: var(--two); border: 0; opacity: .9; }
+.wr.c > i, .wr.e > i, .wr.g > i { top: auto; bottom: -46cqh; right: 2cqh; }
+.wr.c > i + i, .wr.e > i + i, .wr.g > i + i { bottom: -31cqh; right: 17cqh; }
+.wr.c > i + i + i, .wr.e > i + i + i, .wr.g > i + i + i { bottom: 36cqh; right: 6cqh; }
+.wr:has(.wr-rows, .wr-two, .wr-word, .wr-months, .wr-tiles) > i + i + i { display: none; }
+.wr > div { position: relative; }
+.wr-k { font-size: 4.2cqh; font-weight: 700; color: var(--two); margin-bottom: 3cqh; }
+.wr-big { font-size: 37cqh; font-weight: 800; letter-spacing: -.05em; line-height: .92; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wr-big small { font-size: .3em; font-weight: 700; letter-spacing: -.02em; margin-left: .18em; }
+.wr-l { font-size: 7.4cqh; font-weight: 700; letter-spacing: -.02em; margin-top: 2cqh; }
+.wr-note { font-size: 4cqh; line-height: 1.35; margin-top: 3.4cqh; opacity: .88; max-width: 74cqw; }
+.wr-word { font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+.wr.center { align-items: center; text-align: center; }
+.wr.center > i { right: auto; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 120cqh; height: 120cqh; }
+.wr.center > i + i { width: 150cqh; height: 150cqh; }
+.wr.center > i + i + i { display: none; }
+.wr-logo { width: 17cqh; height: 13cqh; background: currentColor; -webkit-mask: url(/assets/logo-bianco.png) center/contain no-repeat; mask: url(/assets/logo-bianco.png) center/contain no-repeat; }
+.wr-year { font-size: 42cqh; font-weight: 800; letter-spacing: -.06em; line-height: 1; }
+.wr-rows { display: flex; flex-direction: column; gap: 2.6cqh; width: 86cqw; }
+.wr-rows > div { position: relative; display: flex; align-items: baseline; gap: 2cqw; font-size: 5cqh; font-weight: 700; padding-bottom: 2cqh; }
+.wr-rows b { width: 3.4cqw; color: var(--two); font-variant-numeric: tabular-nums; }
+.wr-rows .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+.wr-rows .v { font-size: 3.8cqh; font-weight: 600; opacity: .85; white-space: nowrap; }
+.wr-rows em { position: absolute; left: 0; bottom: 0; height: .9cqh; border-radius: 1cqh; background: var(--two); transform-origin: left; animation: wrX .9s cubic-bezier(.2,.8,.2,1) var(--d) backwards; }
+.wr-two { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6cqw; width: 86cqw; }
+.wr-two > div { display: flex; flex-direction: column; gap: 2.2cqh; font-size: 4cqh; }
+.wr-two b { font-size: 8.4cqh; line-height: 1.08; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.wr-two span:first-child { color: var(--two); font-weight: 700; }
+.wr-months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 1.3cqw; width: 86cqw; height: 52cqh; }
+.wr-months > div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 0; font-size: 3.4cqh; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wr-months em { width: 100%; min-height: .6cqh; flex-shrink: 1; border-radius: 1.2cqh; margin: 1cqh 0; background: rgba(255,255,255,.34); transform-origin: bottom; animation: wrY .9s cubic-bezier(.2,.8,.2,1) var(--d) backwards; }
+.wr-months em.max { background: var(--two); }
+.wr-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5cqh 3cqw; width: 86cqw; }
+.wr-tiles b { display: block; font-size: 17cqh; font-weight: 800; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.wr-tiles span { font-size: 4.2cqh; font-weight: 600; }
+.wr-tiles b span { font: inherit; }
+.wr-tiles + .wr-l { margin-top: 6cqh; color: var(--two); }
+/* sui proiettori i cerchi respirano appena; nelle miniature tutto fermo */
+.wr > i:first-child { animation: wrB 14s ease-in-out infinite alternate; }
+.still *, .still .wr > i:first-child { animation: none !important; }
+@keyframes wrB { to { scale: 1.06; } }
+@keyframes wrX { from { transform: scaleX(0); } }
+@keyframes wrY { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { .wr * { animation: none !important; } }

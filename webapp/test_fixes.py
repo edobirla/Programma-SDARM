@@ -109,9 +109,28 @@ def closing_title_is_not_a_verse():
     assert PR.read_blocks(src) == ["Titolo", "Prima strofa"], PR.read_blocks(src)
 
 
+def amen_moves():
+    src, out = os.path.join(tmp, "amen.pptx"), os.path.join(tmp, "amen2.pptx")
+    prs = Presentation()
+    sl = prs.slides.add_slide(prs.slide_layouts[6])
+    for t, n in (("Ultima strofa", 5000000), ("Amén!", 1000000)):
+        sl.shapes.add_textbox(0, 0, n, 1000000).text_frame.text = t
+    prs.save(src)
+    PR.apply_edits(src, out, {"boxes": {"0.1": {"b": [.5, .25, .2, .1]}}})
+    prs = Presentation(out)
+    a, b = prs.slides[0].shapes
+    assert a.left == 0 and b.left == round(prs.slide_width * .5) and b.top == round(prs.slide_height * .25), (a.left, b.left)
+
+
+def hymn_topics():
+    import topics
+    assert "preghiera" in topics.topics_of("Dolce preghiera", [], "", ""), topics.topics_of("Dolce preghiera", [], "", "")
+    assert all(k in topics.TOPICS for k in topics.topics_of("Amore di Dio", ["grande amore"], "", ""))
+
+
 if __name__ == "__main__":
     try:
-        for t in (theme_picture_background, hymnal_style_ignores_hidden_master_white, size_per_slide, refs_in_another_language, closing_title_is_not_a_verse):
+        for t in (theme_picture_background, hymnal_style_ignores_hidden_master_white, size_per_slide, refs_in_another_language, closing_title_is_not_a_verse, amen_moves, hymn_topics):
             t()
             print("ok", t.__name__)
     finally:

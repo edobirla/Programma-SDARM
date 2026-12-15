@@ -1238,7 +1238,7 @@ def derive_template(folder, cache_root):
 LABEL = re.compile(r"^\s*(?:coro|ritornello|rit|ref|refrain)\s*(?:[:.\-)]|$)\s*", re.I)
 NUM = re.compile(r"^\s*(?:(?:strofa|str|verso|v)\.?\s*)?\d+\s*[.):\-]?\s*$", re.I)
 NUMPFX = re.compile(r"^\s*(?:(?:strofa|str)\.?\s*)?\d+\s*[.):]\s*", re.I)
-AMEN = re.compile(r"^[\s\W]*amen[\s\W]*$", re.I)
+AMEN = re.compile(r"^[\s\W]*am[eéi]n[\s\W]*$", re.I)   # amen, amén, amin
 
 
 def layout(stanzas):
@@ -1324,6 +1324,12 @@ def apply_edits(src, dest, edit):
                         ln = rpr.find(f"{A}ln")
                         rpr.insert(list(rpr).index(ln) + 1 if ln is not None else 0, fill)
                     etree.SubElement(r, f"{A}t").text = run["t"]
+        moved = [v["b"] for kk, v in (edit.get("boxes") or {}).items() if kk.split(".")[0] == str(k) and v.get("b")]
+        if moved:   # l'«Amen!» spostato nell'app (negli inni è l'unico riquadro che si sposta)
+            for sh in [s for s in boxes if AMEN.match(s.text_frame.text)][:1]:
+                x, y, w, h = moved[0]
+                sh.left, sh.top, sh.width, sh.height = (round(v * d) for v, d in (
+                    (x, prs.slide_width), (y, prs.slide_height), (w, prs.slide_width), (h, prs.slide_height)))
         if scale != 1:   # «Dimensione del testo»: vale per i testi di questa diapositiva, come nell'app
             for sh in boxes:
                 for r in sh._element.iter(f"{A}rPr"):

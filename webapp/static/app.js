@@ -55,7 +55,7 @@ const ICON = {
   x: 'M6 6l12 12M18 6L6 18', play: 'M7 4l13 8-13 8z', pause: 'M7 4h3v16H7zM14 4h3v16h-3z',
   restart: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5', prev: 'M15 18l-6-6 6-6', next: 'M9 18l6-6-6-6',
   sunset: 'M17 18a5 5 0 0 0-10 0M12 9V2M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M16 5l-4 4-4-4',
-  clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 7v5l3 2', vol: 'M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7',
+  calendar: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4', clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 7v5l3 2', vol: 'M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7',
   nero: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z', sfondo: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6', congela: 'M12 2v20M4.9 7l14.2 10M4.9 17L19.1 7',
   db: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
   plus: 'M12 5v14M5 12h14', pen: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', chev: 'M6 9l6 6 6-6',
@@ -75,7 +75,8 @@ const PRAYER_COLORS = ['#e0607a', '#2f8fd6', '#c48a12', '#2f9e5a', '#8a63d2', '#
 /* ── stato ──────────────────────────────────────────────────────────────── */
 const S = {
   view: 'scaletta', secs: [], prayers: [], settings: {}, dbs: [], langs: [], version: '',
-  hymns: [], hymnsDb: '', hymnQ: '', baseOnly: false, hymnSel: 0, dbMenu: false,
+  hymns: [], hymnsDb: '', hymnQ: '', baseOnly: false, hymnTopic: null, topics: {},   // null = tutti · '' = elenco argomenti · chiave = un argomento
+  hymnSel: 0, dbMenu: false,
   sel: null, lesson: null, lessonDay: null, qIdx: 0, intro: false,
   live: { kind: 'none' }, liveV: 0, hl: null, dragFrom: null, zoom: true,
   bib: { testament: 'NT', book: 43, chapter: 3, verse: 16, books: [], chapters: [], verses: [] },
@@ -149,7 +150,7 @@ const setThemeColor = (t) => { const m = $('meta[name="theme-color"]'); if (m) m
 async function boot() {
   if (window.CLOUD && !window.ROOM) return pairScreen();
   const b = await api.get('/api/bootstrap');
-  S.settings = b.settings || {}; S.prayers = b.prayers || []; S.dbs = b.dbs; S.linksDefault = b.hymn_links || []; S.langs = b.langs; S.version = b.version; S.data = b.data;
+  S.settings = b.settings || {}; S.prayers = b.prayers || []; S.dbs = b.dbs; S.linksDefault = b.hymn_links || []; S.langs = b.langs; S.version = b.version; S.data = b.data; S.topics = b.topics || {};
   S.secs = (b.schedule || []).map((s) => ({ id: s.id || uid(), name: s.name, time: s.time || '', slots: s.slots || [] }));
   if (!S.secs.length) S.secs = ['Scuola del Sabato', 'Culto', 'Pausa', 'Pomeriggio'].map((n) => ({ id: uid(), name: n, time: '', slots: [] }));
   if (b.live && b.live.state && b.live.state.kind !== 'none') S.live = b.live.state;
@@ -193,7 +194,7 @@ async function resync() {
   S.settings = b.settings || {}; S.prayers = b.prayers || []; S.dbs = b.dbs; S.linksDefault = b.hymn_links || [];
   if (!S.drag) S.secs = (b.schedule || []).map((s) => ({ id: s.id || uid(), name: s.name, time: s.time || '', slots: s.slots || [] }));
   const a = document.activeElement;
-  if (!(a && a.matches('input,textarea,select') && a.closest('#main,#modal'))) renderMain();
+  if (!S.drag && !(a && a.matches('input,textarea,select') && a.closest('#main,#modal'))) renderMain();
 }
 const FWD = ['tUntil', 'audioRate', 'audioSkip', 'tAdj', 'tSet', 'tToggle', 'pmPrev', 'pmNext', 'audioToggle', 'audioRestart', 'audioOff', 'testBell'];
 // Mac: esegue i comandi arrivati dal telefono
@@ -371,6 +372,7 @@ function renderMore() {
     <button class="menu-row" data-a="openOutputs">${svg('screen', 17)}<span style="flex:1">Apri le uscite sui proiettori</span>${S.outputs === 0 ? '<span class="offpulse" title="Spente"></span>' : ''}</button>
     <button class="menu-row" data-a="closeOutputs">${svg('x', 17)}<span style="flex:1">Chiudi le uscite</span></button>
     ${REMOTE ? '' : `<button class="menu-row" data-a="nav" data-v="impostazioni">${svg('sliders', 17)}<span style="flex:1">Impostazioni</span></button>`}
+    ${REMOTE ? '' : `<button class="menu-row" data-a="openWrap">${svg('calendar', 17)}<span style="flex:1">Riepilogo dell'anno</span></button>`}
     ${S.upd && S.upd.newer ? `<button class="menu-row" data-a="goUpdate" style="color:var(--accent)">${svg('next', 17)}<span style="flex:1">Disponibile la versione ${esc(S.upd.latest)}</span></button>` : ''}`;
 }
 
@@ -400,7 +402,7 @@ const slotTitle = (sl) => (sl.data && sl.data.title) || sl.display_name || LABEL
 function viewScaletta() {
   const n = S.secs.reduce((a, s) => a + s.slots.length, 0);
   const secs = S.secs.map((sec, si) => `
-    <div class="sec" data-sec="${si}" draggable="true">
+    <div class="sec" data-sec="${si}">
       <div class="gap" data-gap="${si}:sec"></div>
       <div class="sec-head">
         <span class="grip tool">${GRIP}</span>
@@ -418,7 +420,7 @@ function viewScaletta() {
       ${sec.slots.length ? '' : `<button class="empty-sec" data-a="addItem" data-s="${si}">${svg('plus', 13, false, 2.4)}Clicca per aggiungere, o trascina qui un file</button>`}
       ${sec.slots.map((sl, sj) => `
         <div class="gap" data-gap="${si}:${sj}"></div>
-        <div class="row ${sl.id === S.sel ? 'sel' : ''}" draggable="true" data-row="${si}:${sj}" data-a="pick" data-id="${sl.id}">
+        <div class="row ${sl.id === S.sel ? 'sel' : ''}" data-row="${si}:${sj}" data-a="pick" data-id="${sl.id}">
           <span class="grip tool">${GRIP}</span>
           <span class="ic" style="background:${COLORS[sl.slot_type] || '#888'}2e;color:${COLORS[sl.slot_type] || '#888'}">${svg(sl.slot_type in ICON ? sl.slot_type : 'testo', 15)}</span>
           <span class="tt"><b>${esc(slotTitle(sl))}</b><span>${typeLabel(sl)}</span></span>
@@ -432,7 +434,7 @@ function viewScaletta() {
     <div class="sched-head"><div style="flex:1"><div style="font-size:20px;font-weight:750;letter-spacing:-.02em">Scaletta</div>
       <div style="color:var(--faint);font-size:12px">${n} elementi in ${S.secs.length} sezioni</div></div>
       <button class="ibtn" data-a="addSec" aria-label="Aggiungi sezione">${svg('plus', 16, false, 2.2)}</button></div>
-    <div class="sched-list scr" id="schedList">${secs}</div>
+    <div class="sched-list scr" id="schedList">${secs}<div class="gap" data-gap="${S.secs.length}:sec"></div></div>
     <div class="sched-foot"><button class="btn sm" data-a="addItem">Aggiungi</button><button class="btn sm" data-a="templates">Modelli</button><button class="btn sm danger" data-a="askClear">Svuota</button></div>
   </section>
   <section class="panel glass detail scr enter sheet ${S.sheet ? 'open' : ''}" id="detail">${detailHtml()}</section>`;
@@ -441,6 +443,24 @@ function markLiveRows() {
   $$('[data-mark]').forEach((m) => {
     const id = m.dataset.mark;
     m.innerHTML = S.live.slotId === id && S.live.kind !== 'none' ? '<span class="livedot" style="display:block"></span>' : '';
+  });
+  markLiveSlides(true);
+}
+// la diapositiva in onda: bordo verde e al centro del pannello, come i versetti.
+// Si ricentra solo quando cambia (o se il pannello è stato ridisegnato), così si può scorrere liberamente
+let lastLiveS = '';
+function markLiveSlides(smooth, redrawn) {
+  const L = S.live, key = /^(hymn|deck|wrapped)$/.test(L.kind) ? L.file + ':' + L.i : '', go = key !== lastLiveS || redrawn; lastLiveS = key;
+  $$('#main [data-thumbs], #main [data-pdf], #main [data-wrap]').forEach((box) => {
+    const on = key && (box.dataset.thumbs || box.dataset.pdf || box.dataset.wrap) === L.file;
+    box.querySelectorAll('.slide-btn').forEach((b) => {
+      const live = !!on && +b.dataset.i === L.i; b.classList.toggle('live', live);
+      if (!live || !go) return;
+      let sc = b.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+      if (!sc) return;
+      const r = b.getBoundingClientRect(), v = sc.getBoundingClientRect();
+      glide(sc, sc.scrollTop + r.top - v.top - (v.height - r.height) / 2, smooth);
+    });
   });
 }
 function afterScaletta() { markLiveRows(); const i = $('[data-edit]'); if (i) { i.focus(); i.select && i.select(); } }
@@ -496,9 +516,8 @@ function playerHtml(id, title, kind, path) {
 function detInno(sl) {
   const h = sl.data.hymn;
   if (!h) return `<button class="btn pri" data-a="changeIn" data-id="${sl.id}" data-v="inni" style="align-self:flex-start">Scegli l'inno</button>`;
-  const liveI = S.live.kind === 'hymn' && S.live.file === h.path ? S.live.i : -1;
   const hdb = dbOfPath(h.path);
-  return `${roleSeg(sl.data.role, sl.id)}${hdb ? linksHtml(hdb.path, h.number) : ''}<div class="slides" data-thumbs="${esc(h.path)}" data-id="${sl.id}" data-live="${liveI}"></div>
+  return `${roleSeg(sl.data.role, sl.id)}${hdb ? linksHtml(hdb.path, h.number) : ''}<div class="slides" data-thumbs="${esc(h.path)}" data-id="${sl.id}"></div>
     ${h.audio_path ? playerHtml('base', h.number + ' — ' + h.title, 'base', h.audio_path) + baseNote(h.audio_from, h.audio_sung) : ''}
     <div class="det-acts"><button class="btn pri" data-a="projHymn" data-id="${sl.id}" data-i="0">Proietta inno</button>
     <button class="btn" data-a="editHymn" data-p="${esc(h.path)}">Modifica testo e dimensione</button>
@@ -561,13 +580,32 @@ function heRead(root) {
   walk(root); if (cur) end();
   return lines;
 }
-const heEdit = () => ({ scale: S.he.scale, scales: S.he.scales, texts: S.he.texts });
+const heEdit = () => ({ scale: S.he.scale, scales: S.he.scales, texts: S.he.texts, boxes: S.he.boxes });
+// l'«Amen!» sta in un riquadro suo: si trascina sull'anteprima
+const heAmen = (i) => S.he.data.slides[i].findIndex((s) => s.text && !s.m && /^[\s\W]*am[eéi]n[\s\W]*$/i.test(s.text.paras.flatMap((p) => p.runs.map((r) => r.t)).join('')));
+const heBoxOf = (i, k) => (S.he.boxes[i + '.' + k] || {}).b || ['x', 'y', 'w', 'h'].map((f) => S.he.data.slides[i][k][f]);
+function hePrev() {
+  const he = S.he, i = he.i, k = heAmen(i), b = k < 0 ? null : heBoxOf(i, k), at = he.data.slides.findIndex((_, n) => heAmen(n) >= 0);
+  $('#hePrev').innerHTML = thumb(he.data, i, heEdit()) + (b ? `<div class="amen" data-amen="${k}" title="Trascina per spostare l'Amen" style="left:${b[0] * 100}%;top:${b[1] * 100}%;width:${b[2] * 100}%;height:${b[3] * 100}%"></div>` : '');
+  const t = $(`#heThumbs [data-i="${i}"]`); if (t) t.innerHTML = thumb(he.data, i, heEdit());
+  $('#heAmen').innerHTML = b ? `<span>Trascina l'<b>Amen</b> sull'anteprima per spostarlo.</span>${he.boxes[i + '.' + k] ? ' <button class="btn sm" data-a="heAmenReset">Rimettilo al suo posto</button>' : ''}`
+    : at >= 0 ? `L'Amen è nella diapositiva ${at + 1}. <button class="btn sm" data-a="heSlide" data-i="${at}">Vai all'Amen</button>` : '';
+}
+document.addEventListener('pointerdown', (e) => {
+  const t = S.he && e.target.closest && e.target.closest('[data-amen]'); if (!t || e.button) return;
+  e.preventDefault();
+  const he = S.he, key = he.i + '.' + t.dataset.amen, r = t.parentElement.getBoundingClientRect(), b = heBoxOf(he.i, +t.dataset.amen), x0 = e.clientX, y0 = e.clientY;
+  const inside = (v, size) => Math.max(Math.min(0, 1 - size), Math.min(Math.max(0, 1 - size), v));   // resta nella diapositiva
+  const mv = (ev) => { he.boxes[key] = { b: [inside(b[0] + (ev.clientX - x0) / r.width, b[2]), inside(b[1] + (ev.clientY - y0) / r.height, b[3]), b[2], b[3]] }; hePrev(); };
+  const up = () => ['pointermove', 'pointerup', 'pointercancel'].forEach((n, j) => document.removeEventListener(n, j ? up : mv));
+  document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+});
 const heScaleNow = () => S.he.scales[S.he.i] ?? S.he.scale;
 function heShow() {
-  const he = S.he, i = he.i, edit = heEdit();
+  const he = S.he, i = he.i;
   $('#heScale').value = Math.round(heScaleNow() * 100); $('#heScaleV').textContent = $('#heScale').value + '%';
   $$('#heThumbs [data-i]').forEach((b) => b.classList.toggle('live', +b.dataset.i === i));
-  $('#hePrev').innerHTML = thumb(he.data, i, edit);
+  hePrev();
   $('#heText').innerHTML = heLinesHtml(heLines(i));
   $('#heDelBtn').textContent = he.confirm === i ? 'Sicuro? Tocca di nuovo' : 'Elimina questa diapositiva';
 }
@@ -578,6 +616,7 @@ function renderHymnEditor() {
       <div class="scr" id="heThumbs" style="width:170px;flex-shrink:0;display:flex;flex-direction:column;gap:8px;max-height:60vh">${data.slides.map((_, k) => `<button class="slide-btn" data-a="heSlide" data-i="${k}">${thumb(data, k, edit)}</button>`).join('')}</div>
       <div style="flex:1;display:flex;flex-direction:column;gap:10px">
         <div id="hePrev"></div>
+        <div id="heAmen" style="display:flex;gap:8px;align-items:center;min-height:30px;font-size:13px;color:var(--sub)"></div>
         <div style="display:flex;gap:6px;align-items:center"><button class="btn sm" data-a="heFmt" data-v="italic" style="font-style:italic;font-family:Georgia,serif;width:38px" title="Corsivo (⌘I)">I</button>
           <button class="btn sm" data-a="heFmt" data-v="bold" style="font-weight:800;width:38px" title="Grassetto (⌘B)">B</button>
           <span style="font-size:12px;color:var(--faint)">Seleziona le parole e tocca un tasto. Va a capo con Invio.</span></div>
@@ -592,11 +631,10 @@ function renderHymnEditor() {
 document.addEventListener('mousedown', (e) => { if (e.target.closest('[data-a="heFmt"]')) e.preventDefault(); });
 document.addEventListener('input', (e) => {
   if (!S.he) return;
-  const he = S.he, edit = heEdit();
+  const he = S.he;
   if (e.target.id === 'heText') he.texts[he.i] = heRead(e.target);
   else if (e.target.id === 'heScale') { he.scales[he.i] = e.target.value / 100; $('#heScaleV').textContent = e.target.value + '%'; } else return;
-  $('#hePrev').innerHTML = thumb(he.data, he.i, edit);
-  const t = $(`#heThumbs [data-i="${he.i}"]`); if (t) t.innerHTML = thumb(he.data, he.i, edit);
+  hePrev();
 });
 /* editor delle presentazioni (PowerPoint e PDF): si sceglie un testo
    nell'anteprima e se ne cambiano testo, carattere, dimensione, colore,
@@ -718,18 +756,22 @@ async function getPdf(p) {
   return S.pdfCache[p];
 }
 async function hydrateThumbs() {
+  if ($('#main [data-wrap]')) markLiveSlides(false, true);
   for (const el of $$('[data-thumbs]')) {
     const p = el.dataset.thumbs, data = await getSlides(p, el.dataset.act === 'projDeck' && deckNative(p));
     if (!data) { el.innerHTML = '<div style="color:var(--faint)">Diapositive non leggibili: verrà proiettato il testo.</div>'; continue; }
-    const live = +(el.dataset.live ?? -1), edit = hymnEdit(p);
+    const edit = hymnEdit(p);
     el.innerHTML = data.slides.map((_, i) => el.dataset.id
-      ? `<button class="slide-btn ${i === live ? 'live' : ''}" data-a="${REMOTE ? 'viewSlides' : el.dataset.act || 'projHymn'}" data-p="${esc(p)}" data-proj="${el.dataset.act || 'projHymn'}" data-id="${el.dataset.id}" data-i="${i}">${thumb(data, i, edit)}</button>`
+      ? `<button class="slide-btn" data-a="${REMOTE ? 'viewSlides' : el.dataset.act || 'projHymn'}" data-p="${esc(p)}" data-proj="${el.dataset.act || 'projHymn'}" data-id="${el.dataset.id}" data-i="${i}">${thumb(data, i, edit)}</button>`
       : `<button class="slide-btn" data-a="viewSlides" data-p="${esc(p)}" data-i="${i}" title="Guarda più grande">${thumb(data, i, edit)}</button>`).join('');
   }
+  markLiveSlides(false, true);
   for (const el of $$('[data-pdf]')) {
-    const pages = await getPdf(el.dataset.pdf), live = +(el.dataset.live ?? -1);
-    el.innerHTML = pages.length ? pages.map((pg, i) => `<button class="slide-btn ${i === live ? 'live' : ''}" data-a="projDeck" data-id="${el.dataset.id}" data-i="${i}"><img src="${media(pg)}" alt="Pagina ${i + 1}" style="width:100%;display:block;border-radius:inherit"></button>`).join('')
+    const pages = await getPdf(el.dataset.pdf);
+    el.innerHTML = pages.length ? pages.map((pg, i) => `<button class="slide-btn" data-a="projDeck" data-id="${el.dataset.id}" data-i="${i}"><img src="${media(pg)}" alt="Pagina ${i + 1}" style="width:100%;display:block;border-radius:inherit"></button>`).join('')
       : '<div style="color:var(--faint)">Questo PDF non si legge.</div>';
+    await Promise.all([...el.querySelectorAll('img')].map((m) => m.decode().catch(() => {})));   // prima non si sa quanto sono alte le pagine
+    markLiveSlides(false, true);
   }
 }
 function detVersetto(sl) {
@@ -857,8 +899,7 @@ const pickBtn = (sl, label) => `<button class="btn" data-a="setPath" data-id="${
 function detDeck(sl) {
   const p = sl.data.path;
   if (!p) return `<div style="display:flex;gap:8px">${pickBtn(sl, 'Scegli PowerPoint o PDF…')}</div>`;
-  const live = S.live.kind === 'deck' && S.live.file === p ? S.live.i : -1;
-  return `<div class="slides" ${/\.pdf$/i.test(p) && !hymnEdit(p) ? 'data-pdf' : 'data-thumbs'}="${esc(p)}" data-id="${sl.id}" data-act="projDeck" data-live="${live}"></div>
+  return `<div class="slides" ${/\.pdf$/i.test(p) && !hymnEdit(p) ? 'data-pdf' : 'data-thumbs'}="${esc(p)}" data-id="${sl.id}" data-act="projDeck"></div>
     <div class="det-acts"><button class="btn pri" data-a="projDeck" data-id="${sl.id}" data-i="0">Proietta dall'inizio</button>${REMOTE ? '' : `<button class="btn" data-a="editDeck" data-p="${esc(p)}">${svg('pen', 14)}Modifica testi</button>`}${pickBtn(sl)}</div>`;
 }
 function detVideo(sl) {
@@ -888,22 +929,31 @@ const markQ = (t, q) => { const m = findQ(t, q); return !m ? esc(t) : esc(t.slic
 let textT = 0;
 // per cercare: minuscole, senza accenti, apostrofi uguali («Gesù» = «gesu»)
 const fold = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'");
+const topicsOf = (h) => (S.settings.hymn_topics || {})[h.path] || h.topics || [];   // scelti a mano, altrimenti quelli riconosciuti
+const inTopic = (h) => (!S.baseOnly || h.audio) && (!S.hymnTopic || topicsOf(h).includes(S.hymnTopic));
+const topicSeg = () => `<div class="seg">${[['', 'Tutti', S.hymnTopic == null], ['1', 'Per argomento', S.hymnTopic != null]].map(([v, l, on]) => `<button class="${on ? 'on' : ''}" data-a="topicMode" data-v="${v}">${l}</button>`).join('')}</div>`;
+function topicTiles() {
+  const n = {}; S.hymns.filter((h) => !S.baseOnly || h.audio).forEach((h) => { const t = topicsOf(h); (t.length ? t : ['nessuno']).forEach((k) => { n[k] = (n[k] || 0) + 1; }); });
+  return `<div class="topics">${Object.entries(S.topics).filter(([k]) => n[k]).map(([k, l]) => `<button data-a="topic" data-k="${k}"><b>${esc(l)}</b><span>${n[k]} ${n[k] === 1 ? 'inno' : 'inni'}</span></button>`).join('')}</div>${n.nessuno ? `<div style="color:var(--faint);font-size:12.5px;padding:12px 4px">${n.nessuno === 1 ? 'Un inno non ha' : n.nessuno + ' inni non hanno'} ancora un argomento: aprilo da «Tutti» e sceglilo tu.</div>` : ''}`;
+}
 function hymnListHtml() {
   const q = fold(S.hymnQ).trim();
+  if (S.hymnTopic === '' && !q && S.hymns.length) return topicTiles();
   // prima il numero, poi i titoli (che iniziano con la parola, poi che la contengono), infine gli inni che la hanno nel testo
   const rank = (h) => { const t = h._tt || fold(h.title);
     return q === h.number || q === h.number.replace(/^0+/, '') ? 0 : t.startsWith(q) ? 1 : (' ' + t).includes(' ' + q) ? 2 : h._k.includes(q) ? 3 : 4; };
-  let list = S.hymns.map((h, i) => [h, i]).filter(([h]) => (!S.baseOnly || h.audio) && (!q || h._k.includes(q) || (q.length > 2 && h._t.includes(q))));
+  let list = S.hymns.map((h, i) => [h, i]).filter(([h]) => inTopic(h) && (!q || h._k.includes(q) || (q.length > 2 && h._t.includes(q))));
   if (q) list = list.map(([h, i]) => [h, i, rank(h)]).sort((a, b) => a[2] - b[2] || a[1] - b[1]).map(([h, i]) => [h, i]);
   if (REMOTE && q.length > 2) {   // telefono: le parole del testo le cerca il Mac
     const hits = S.textHits && S.textHits.q === q + S.hymnsDb ? S.textHits.list : null;
-    if (hits) { const seen = new Set(list.map(([h]) => h.path)); hits.forEach((x) => { const i = S.hymns.findIndex((h) => h.path === x.path); if (i >= 0 && !seen.has(x.path) && (!S.baseOnly || x.audio)) { S.hymns[i].slides = x.slides; list.push([S.hymns[i], i]); } }); }
+    if (hits) { const seen = new Set(list.map(([h]) => h.path)); hits.forEach((x) => { const i = S.hymns.findIndex((h) => h.path === x.path); if (i >= 0 && !seen.has(x.path) && inTopic(S.hymns[i])) { S.hymns[i].slides = x.slides; list.push([S.hymns[i], i]); } }); }
     else { clearTimeout(textT); textT = setTimeout(async () => { const key = q + S.hymnsDb; const r = await api.get(`/api/search/hymns?limit=40&db=${encodeURIComponent(S.hymnsDb)}&q=${encodeURIComponent(q)}`);
       S.textHits = { q: key, list: r }; if (S.hymnQ.toLowerCase().trim() + S.hymnsDb === key && $('#hymnList')) $('#hymnList').innerHTML = hymnListHtml(); }, 300); }
   }
   if (!S.hymns.length) return `<div style="color:var(--sub);padding:20px">${S.hymnsDb ? 'Caricamento…' : 'Nessun innario: aggiungi una cartella in Impostazioni.'}</div>`;
-  if (!list.length) return '<div style="color:var(--sub);padding:20px">Nessun inno trovato</div>';
-  return list.map(([x, i]) => { const inText = q && !x._k.includes(q);
+  const head = S.hymnTopic ? `<div class="topic-head"><button class="btn sm" data-a="topicMode" data-v="1">‹ Argomenti</button><b>${esc(S.topics[S.hymnTopic])}</b><span>${list.length} ${list.length === 1 ? 'inno' : 'inni'}</span></div>` : '';
+  if (!list.length) return head + '<div style="color:var(--sub);padding:20px">Nessun inno trovato</div>';
+  return head + list.map(([x, i]) => { const inText = q && !x._k.includes(q);
     return `<button class="list-row ${i === S.hymnSel ? 'sel' : ''}" data-a="pickHymn" data-i="${i}" style="${inText ? 'align-items:flex-start' : ''}">
     <span style="width:42px;font-weight:750;color:var(--faint);font-variant-numeric:tabular-nums">${markQ(x.number, q)}</span>
     <span style="flex:1;min-width:0"><span style="display:block;font-size:14.5px;font-weight:580">${markQ(x.title, q)}</span>${inText && x.slides ? `<span style="display:block;font-size:12.5px;color:var(--sub);margin-top:2px">${snip(x.slides.join(' · '), q)}</span>` : ''}</span>
@@ -915,6 +965,8 @@ const replaceBar = () => { const [, sl] = findSlot(S.replaceSlot); return sl ? `
 function hymnPrevHtml() {
   const h = S.hymns[S.hymnSel]; if (!h) return '';
   return `${SHEET_X}<div style="font-size:22px;font-weight:750">${esc(h.number)} · ${esc(h.title)}</div>${linksHtml(S.hymnsDb, h.number)}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="label">Argomento</span>${topicsOf(h).map((k) => S.topics[k] ? `<button class="btn sm" data-a="topic" data-k="${k}" title="Vedi gli altri inni di questo argomento">${esc(S.topics[k])}</button>` : '').join('')}
+      <button class="btn sm" data-a="topicEdit" style="color:var(--sub)">${topicsOf(h).length ? 'Modifica' : 'Scegli…'}</button></div>
     <div class="slides scr" data-thumbs="${esc(h.path)}" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:1;min-height:0;align-content:start"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${h.audio ? `<button class="btn sm" data-a="playBase">${svg('inno', 14, false, 2.2)}Base musicale</button>${baseNote(h.audio_from, h.audio_sung)}` : ''}
       <button class="btn sm" data-a="baseForHymn">${h.audio ? 'Cambia base…' : 'Aggiungi base…'}</button>
@@ -927,7 +979,7 @@ function viewInni() {
   const prev = `<div id="hymnPrev" class="sheet ${S.sheet ? 'open' : ''}" style="width:min(52%,760px);flex-shrink:0;display:flex;flex-direction:column;gap:12px;min-height:0">${hymnPrevHtml()}</div>`;
   const db = S.dbs.find((d) => d.path === S.hymnsDb) || { name: 'Nessun innario' };
   return `<section class="panel glass enter" style="flex:1;min-width:0;padding:22px;gap:14px">
-    ${replaceBar()}<div style="display:flex;align-items:center;gap:12px"><h1 style="flex:1">Innario</h1><button class="btn pri" data-a="importHymn" style="height:36px">${svg('plus', 15)}Nuovo inno</button>
+    ${replaceBar()}<div class="inn-head" style="display:flex;align-items:center;gap:12px"><h1 style="flex:1">Innario</h1>${topicSeg()}<button class="btn pri" data-a="importHymn" style="height:36px">${svg('plus', 15)}Nuovo inno</button>
       <div data-pop style="position:relative"><button class="btn" data-a="dbMenu" style="height:36px">${svg('db', 15)}${esc(db.name)}<span style="color:var(--faint)">· ${S.hymns.length} inni</span>${svg('chev', 13, false, 2.4)}</button>
         ${S.dbMenu ? `<div class="popover solid pop" style="right:0;width:280px">${S.dbs.map((d) => `<button class="menu-row" data-a="pickDb" data-p="${esc(d.path)}" style="${d.path === S.hymnsDb ? 'background:var(--sel)' : ''}">${esc(d.name)}${d.exists ? '' : '<span style="color:var(--danger);font-size:11px">cartella non trovata</span>'}</button>`).join('')}
           <span style="display:block;height:1px;background:var(--line);margin:4px 6px"></span>
@@ -1093,7 +1145,7 @@ async function pickInto(kind, library, prompt, types, multiple) {
   return r.paths || [];
 }
 const fileName = (p) => (p || '').split('/').filter(Boolean).pop() || '';
-const CATS = [['versione', 'Versione e backup'], ['generale', 'Generale'], ['innari', 'Innari'], ['lezione', 'Lezione'], ['grafiche', 'Grafiche e sfondi'],
+const CATS = [['versione', 'Versione e backup'], ['riepilogo', 'Riepilogo dell\'anno'], ['generale', 'Generale'], ['innari', 'Innari'], ['lezione', 'Lezione'], ['grafiche', 'Grafiche e sfondi'],
   ['versetti', 'Versetti e testi'], ['pausa', 'Pausa e timer'], ['campanello', 'Campanello'], ['offerta', 'Offerta e sfondo'], ['telefono', 'Telefono'], ['spazio', 'Spazio']];
 const row = (label, inner, hint) => `<div style="display:flex;align-items:center;gap:14px;min-height:44px"><div style="width:210px;flex-shrink:0"><b style="font-weight:620">${label}</b>${hint ? `<div style="font-size:11.5px;color:var(--faint)">${hint}</div>` : ''}</div><div style="flex:1;display:flex;align-items:center;gap:8px;flex-wrap:wrap">${inner}</div></div>`;
 const fileRow = (label, key, lib, types, hint, folder) => row(label, `${S.settings[key] ? `<span class="soft" style="padding:8px 12px;font-size:12.5px">${esc(fileName(S.settings[key]))}</span>` : '<span style="color:var(--faint)">Nessuno</span>'}
@@ -1103,6 +1155,8 @@ const colorIn = (key, def) => `<input type="color" data-setc="${key}" value="${e
 const fontSel = (val, attr) => `<select class="field" ${attr} style="width:220px;height:36px">${FONTS.concat(FONTS.includes(val) || !val ? [] : [val]).map((f) => `<option ${f === val ? 'selected' : ''} style="font-family:'${f}'">${f}</option>`).join('')}</select>`;
 
 async function loadSpace() { try { S.space = await api.get('/api/storage'); } catch (e) { return; } if (S.cat === 'spazio' && S.view === 'impostazioni') renderMain(); }
+const dayIt = (iso) => new Date(iso + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+async function loadWrap(year) { S.wrap = await api.get('/api/wrapped?year=' + year); if (S.view === 'impostazioni' && S.cat === 'riepilogo') renderMain(); }
 function viewSettings() {
   const st = S.settings;
   const card = (inner) => `<div class="card" style="display:flex;flex-direction:column;gap:6px">${inner}</div>`;
@@ -1120,6 +1174,7 @@ function viewSettings() {
         <div style="display:flex;gap:8px;margin-top:4px"><button class="btn" data-a="backupExport">Esporta backup…</button><button class="btn" data-a="backupImport">Ripristina da backup…</button><button class="btn" data-a="migrateOld">Importa dall'app precedente…</button></div>`);
       break;
     case 'generale': body = card(row('Tema', `<div class="seg"><button class="${document.documentElement.dataset.theme === 'scuro' ? 'on' : ''}" data-a="theme" data-v="scuro">Scuro</button><button class="${document.documentElement.dataset.theme === 'chiaro' ? 'on' : ''}" data-a="theme" data-v="chiaro">Chiaro</button></div>`)
+        + row('Orologio sulle proiezioni', `<div class="seg">${[[true, 'Acceso'], [false, 'Spento']].map(([v, l]) => `<button class="${clockOn() === v ? 'on' : ''}" data-a="${clockOn() === v ? '' : 'clockToggle'}">${l}</button>`).join('')}</div>`, 'Piccolo, in un angolo libero: mai sopra testi o immagini, mai sugli inni')
         + row('Località della chiesa', `<input class="field" data-set="church_place" value="${esc(st.church_place || 'Capolona (AR)')}" style="max-width:240px">`, 'Per il tramonto')
         + row('Coordinate', `<input class="field" data-set="church_lat" value="${esc(st.church_lat || 43.567)}" style="max-width:120px"><input class="field" data-set="church_lon" value="${esc(st.church_lon || 11.865)}" style="max-width:120px">`, 'Latitudine e longitudine, come su timeanddate.com')
         + row('Lingua principale della Bibbia', `<div class="seg">${S.langs.map((l) => `<button class="${l.code === lang() ? 'on' : ''}" data-a="bibLang" data-v="${l.code}">${l.label}</button>`).join('')}</div>`)
@@ -1157,6 +1212,16 @@ function viewSettings() {
         + fileRow('Suono dell\'avviso', 'timer_warning_sound', 'suoni', 'audio')
         + row('A fine tempo', `<div class="seg"><button class="${st.timer_auto_bell ? 'on' : ''}" data-a="setVal" data-k="timer_auto_bell" data-v="1">Suona il campanello</button><button class="${!st.timer_auto_bell ? 'on' : ''}" data-a="setVal" data-k="timer_auto_bell" data-v="">Niente</button></div>`));
       break;
+    case 'riepilogo': { const w = S.wrap, n = w ? wrappedCards(w).length : 0;
+      if (!w) { body = card(`<b style="font-size:17px">Un anno in chiesa, in belle schede da proiettare</b>
+          <div style="color:var(--sub);font-size:13px;max-width:620px">Inni cantati, musica suonata, versetti letti, lezioni, preghiere: premi «Genera» quando vuoi, di solito a fine anno. Poi lo proietti e vai avanti con le frecce.</div>
+          <button class="btn pri" data-a="wrapYear" data-v="0" style="align-self:flex-start;margin-top:8px">Genera il riepilogo</button>`); break; }
+      body = card(`<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><b style="font-size:17px">Il ${w.year} in numeri</b>
+          <div style="color:var(--sub);font-size:13px;margin-top:3px">${w.from ? `Dal ${dayIt(w.from)}. Conta solo quello che si è visto in sala, con i proiettori accesi.` : 'Il conteggio parte da questa versione: appena proietti qualcosa in sala, i numeri compaiono qui.'}</div></div>
+          ${w.years.length > 1 ? `<div class="seg">${w.years.map((y) => `<button class="${y === w.year ? 'on' : ''}" data-a="wrapYear" data-v="${y}">${y}</button>`).join('')}</div>` : ''}
+          ${w.from ? `<button class="btn" data-a="wrapYear" data-v="${w.year}">Aggiorna i numeri</button><button class="btn pri" data-a="projWrap" data-i="0">Proietta il riepilogo</button>` : ''}</div>`)
+        + (w.from ? `<div class="slides" data-wrap="wrapped:${w.year}" style="padding-bottom:10px">${Array.from({ length: n }, (_, i) => `<button class="slide-btn" data-a="projWrap" data-i="${i}" aria-label="Proietta la scheda ${i + 1}"><div class="slide pp still">${wrappedHTML(w, i)}</div></button>`).join('')}</div>` : '');
+      break; }
     case 'campanello': body = card(fileRow('Suono del campanello', 'bell_sound', 'suoni', 'audio') + row('', '<button class="btn sm" data-a="testBell">Prova</button>'));
       break;
     case 'telefono': body = card(row('PIN del telefono', `<input class="field" data-set="phone_pin" inputmode="numeric" maxlength="8" value="${esc(st.phone_pin || '')}" placeholder="es. 4821" style="max-width:140px;letter-spacing:.2em">`, 'Solo per il collegamento senza internet (in fondo).')
@@ -1265,6 +1330,9 @@ function setupGraphicsEditor() {
 }
 
 /* ── dock «In onda» ─────────────────────────────────────────────────────── */
+const clockOn = () => S.settings.clock_show !== false;
+// l'anteprima «In onda» dice se l'orologio ha trovato posto
+window.addEventListener('message', (e) => { const f = $('#preview iframe'); if (f && e.source === f.contentWindow && e.data && 'clock' in e.data && S.clockAt !== e.data.clock) { S.clockAt = e.data.clock; renderDock(); } });
 function renderDock() {
   const L = S.live, base = $('#baseAudio'), pm = $('#pmAudio');
   const baseOn = !!base.src && (!base.paused || L.kind === 'hymn');
@@ -1299,7 +1367,7 @@ function renderDock() {
       <button class="btn sm" data-a="imgZoom" data-d="0" style="height:32px;min-width:64px">${Math.round((L.iz || 1) * 100)}%</button>
       <button class="ibtn" style="width:32px;height:32px" data-a="imgZoom" data-d="1" aria-label="Ingrandisci">+</button></div>
       <span style="font-size:11.5px;color:var(--faint)">Sull'anteprima: rotella per lo zoom, trascina per spostarti.</span></div>`;
-  if (L.kind === 'hymn' || L.kind === 'deck') ctx = `<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px">${Array.from({ length: L.count || 0 }, (_, i) => `<button class="grid-btn ${i === L.i ? 'on' : ''}" style="${i === L.i ? 'background:var(--live)' : ''}" data-a="hymnSlide" data-i="${i}">${i + 1}</button>`).join('')}</div>`;
+  if (['hymn', 'deck', 'wrapped'].includes(L.kind)) ctx = `<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px">${Array.from({ length: L.count || 0 }, (_, i) => `<button class="grid-btn ${i === L.i ? 'on' : ''}" style="${i === L.i ? 'background:var(--live)' : ''}" data-a="hymnSlide" data-i="${i}">${i + 1}</button>`).join('')}</div>`;
   const room = L.overlay ? `<div class="soft pop" style="display:flex;gap:10px;align-items:center;background:rgba(100,180,255,.12);box-shadow:inset 0 0 0 1.5px rgba(100,180,255,.45)">
       <b style="color:#64b4ff;font-size:11px;letter-spacing:.08em;white-space:nowrap">IN SALA: ${L.overlay.toUpperCase()}</b><span style="font-size:12px">Quello che fai ora lo vedi solo tu. Riclicca per mandarlo in sala.</span></div>` : '';
   const off = !REMOTE && S.outputs === 0 && L.kind !== 'none' ? `<div class="soft pop" style="display:flex;gap:10px;align-items:center;background:rgba(229,83,75,.12);box-shadow:inset 0 0 0 1.5px rgba(229,83,75,.45)">
@@ -1313,7 +1381,9 @@ function renderDock() {
       <button class="btn pri" data-a="step" data-d="1" style="flex:2;height:${REMOTE ? 92 : 46}px;border-radius:${REMOTE ? 34 : 23}px">Avanti ${svg('next', 18, false, 2.2)}</button>
       ${REMOTE ? '' : '<button class="ibtn" data-a="stop" style="width:46px;height:46px;border-radius:23px;background:rgba(255,69,58,.14);color:var(--danger)" aria-label="Togli proiezione"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h12v12H6z"/></svg></button>'}</div>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${['nero', 'sfondo', 'congela'].map((k) => `<button class="btn sm ${L.overlay === k ? 'on' : ''}" data-a="overlay" data-v="${k}" style="height:40px;border-radius:20px">${svg(k, 16, false, 1.9)}${cap(k)}</button>`).join('')}</div>
-    ${REMOTE ? '' : `<button class="btn sm ${S.ptrOn ? 'on' : ''}" data-a="ptrToggle" style="height:38px;border-radius:19px">${svg('pointer', 15, false, 2)}${S.ptrOn ? 'Puntatore acceso' : 'Puntatore'}</button>${S.ptrOn ? '<span style="font-size:12px;color:var(--sub);text-align:center">Muovi il mouse sull\'anteprima</span>' : ''}`}${REMOTE ? `<button class="btn sm" data-a="stop" style="height:40px;border-radius:20px;color:var(--danger);background:rgba(255,69,58,.14)">Smetti di proiettare</button>` : ''}` : ''}
+    ${REMOTE && L.kind === 'hymn' ? '' : `<div style="display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px">${REMOTE ? '' : `<button class="btn sm ${S.ptrOn ? 'on' : ''}" data-a="ptrToggle" style="height:38px;border-radius:19px">${svg('pointer', 15, false, 2)}Puntatore</button>`}${L.kind === 'hymn' || L.kind === 'wrapped' ? '' : `<button class="btn sm ${clockOn() ? 'on' : ''}" data-a="clockToggle" aria-pressed="${clockOn()}" style="height:38px;border-radius:19px">${svg('clock', 15, false, 2)}Orologio</button>`}</div>`}
+    ${clockOn() && S.clockAt === 'pieno' ? '<span style="font-size:12px;color:var(--sub);text-align:center">Qui non c\'è un punto libero: l\'orologio resta nascosto</span>' : ''}
+    ${REMOTE ? '' : `${S.ptrOn ? '<span style="font-size:12px;color:var(--sub);text-align:center">Muovi il mouse sull\'anteprima</span>' : ''}`}${REMOTE ? `<button class="btn sm" data-a="stop" style="height:40px;border-radius:20px;color:var(--danger);background:rgba(255,69,58,.14)">Smetti di proiettare</button>` : ''}` : ''}
     ${pmOn ? playerHtml('pm', pmTitle(), 'pm') : ''}
     ${baseOn ? playerHtml('base', S.baseTitle || 'Base musicale', 'base') : ''}`;
 }
@@ -1381,7 +1451,6 @@ async function projHymn(h, i, slotId) {
   const ap = h.audio_path || h.audio;
   const base = $('#baseAudio');
   if (ap && base.dataset.p !== ap) { base.src = amedia(ap); base.dataset.p = ap; S.baseTitle = h.number + ' — ' + h.title; renderDock(); }
-  $$('[data-thumbs] .slide-btn').forEach((b) => b.classList.toggle('live', +b.dataset.i === i && $('[data-thumbs]').dataset.thumbs === path));
 }
 async function projDeck(id, i, b) {
   const [, sl] = findSlot(id), p = sl.data.path, name = slotTitle(sl);
@@ -1399,7 +1468,6 @@ async function projDeck(id, i, b) {
     i = Math.max(0, Math.min(data.slides.length - 1, i));
     setLive(Object.assign(base, { style: 'pptx', src: slidesUrl(p, nat), native: nat, b: data.pending ? 0 : b || 0, edit: hymnEdit(p), texts: data.text, main: data.text[i] || '', i, count: data.slides.length, sub: (data.pdf ? 'Pagina ' : 'Diapositiva ') + (i + 1) + ' di ' + data.slides.length }));
   }
-  $$('[data-act="projDeck"] .slide-btn, [data-pdf] .slide-btn').forEach((b) => b.classList.toggle('live', +b.dataset.i === i));
 }
 /* video: l'uscita suona e mostra; il pannello manda solo play/pausa/posizione */
 const vpos = (L) => Math.min(vdur(L.file) || 1e9, L.pos + (L.playing ? (Date.now() - L.at) / 1000 * (L.vrate || 1) : 0));
@@ -1408,15 +1476,14 @@ function vdur(p) {
   if (S.vdur[p] == null) { S.vdur[p] = 0; const v = document.createElement('video'); v.preload = 'metadata'; v.onloadedmetadata = () => { S.vdur[p] = v.duration; renderDock(); }; v.src = amedia(p); }
   return S.vdur[p];
 }
-function vset(o) { const L = S.live; setLive(Object.assign({}, L, { pos: vpos(L), at: Date.now() }, o), true); }
+function vset(o) { const L = S.live; setLive(Object.assign({}, L, { pos: vpos(L), at: Date.now(), dur: vdur(L.file) }, o), true); }
 // clic di animazione di una diapositiva PowerPoint (il passo che parte da solo non conta)
 const clicks = (L, i) => { const d = L.style === 'pptx' && S.slidesCache[L.src || slidesUrl(L.file)];
   if (d && d.native) return Math.max(0, d.slides[i].length - 1 - (d.auto && d.auto[i] ? 1 : 0));
   const A = d && d.anim && d.anim[i]; return A ? A.st.length - (A.a ? 1 : 0) : 0; };
 function hymnGo(i, b = 0) {
   const L = S.live; i = Math.max(0, Math.min(L.count - 1, i));
-  setLive(Object.assign({}, L, { i, b, main: (L.texts || [])[i] || '', image: L.pages ? L.pages[i] : L.image, sub: (L.pages ? 'Pagina ' : 'Diapositiva ') + (i + 1) + ' di ' + L.count }));
-  $$('[data-thumbs] .slide-btn').forEach((b) => b.classList.toggle('live', +b.dataset.i === i));
+  setLive(Object.assign({}, L, { i, b, main: (L.texts || [])[i] || '', image: L.pages ? L.pages[i] : L.image, sub: (L.kind === 'wrapped' ? 'Scheda ' : L.pages ? 'Pagina ' : 'Diapositiva ') + (i + 1) + ' di ' + L.count }));
 }
 function projPrayer(i) {
   const p = S.prayers[i]; if (!p) return;
@@ -1431,7 +1498,7 @@ function projPrayers() {
 }
 async function step(d) {
   const L = S.live;
-  if (L.kind === 'hymn' || L.kind === 'deck') {
+  if (['hymn', 'deck', 'wrapped'].includes(L.kind)) {
     // prima le animazioni della diapositiva, poi la diapositiva dopo (indietro: la precedente già completa)
     const b = L.b || 0, n = clicks(L, L.i);
     if (d > 0 && b < n) setLive(Object.assign({}, L, { b: b + 1, sub: 'Diapositiva ' + (L.i + 1) + ' di ' + L.count + ' · animazione ' + (b + 1) + ' di ' + n }), true);
@@ -1647,15 +1714,82 @@ async function verseSlot(book, chapter, verse) {
 }
 
 /* ── trascinamento nella scaletta ──────────────────────────────────────── */
+/* si segue il puntatore (mouse o dito), non il drag & drop del browser: il varco che si apriva
+   sotto il cursore cambiava da solo la destinazione. Il punto d'arrivo si calcola dalle posizioni
+   misurate alla partenza, quindi aprire il varco non sposta la scelta. */
+// rows: [{s, j, mid}] di tutte le righe; secs: [{mid, bottom}]. Restituisce la chiave del varco «sezione:posto»
+function dropKey(y, secs, rows, isSec) {
+  if (isSec) { const k = secs.findIndex((x) => y < x.mid); return (k < 0 ? secs.length : k) + ':sec'; }
+  let s = secs.findIndex((x) => y < x.bottom); if (s < 0) s = secs.length - 1;
+  const r = rows.find((x) => x.s === s && y < x.mid);
+  return s + ':' + (r ? r.j : 'end');
+}
+// sposta d = {s, j} (riga) o {s} (sezione) nel varco scelto
+function moveTo(secs, d, key) {
+  const [ts, tj] = key.split(':'), s = +ts;
+  if (d.j === undefined) { const [m] = secs.splice(d.s, 1); secs.splice(s > d.s ? s - 1 : s, 0, m); return; }
+  const [m] = secs[d.s].slots.splice(d.j, 1); let at = tj === 'end' ? secs[s].slots.length : +tj;
+  if (d.s === s && tj !== 'end' && d.j < at) at -= 1;
+  secs[s].slots.splice(at, 0, m);
+}
 function setupDrag() {
   const list = () => $('#schedList');
-  document.addEventListener('dragstart', (e) => {
-    const row = e.target.closest && e.target.closest('[data-row]'); const sec = e.target.closest && e.target.closest('.sec');
-    if (!list() || !list().contains(e.target)) return;
-    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'x');
-    if (row) { const [s, j] = row.dataset.row.split(':').map(Number); S.drag = { s, j }; setTimeout(() => row.classList.add('dragging'), 0); }
-    else if (sec) { S.drag = { s: +sec.dataset.sec }; setTimeout(() => sec.classList.add('dragging'), 0); }
+  let g = null;                                  // trascinamento in corso (o premuto, in attesa di muoversi)
+  const aim = () => {
+    const l = list(); if (!l) return;
+    g.ghost.style.transform = `translate(${g.x - g.x0}px, ${g.y - g.y0}px)`;
+    const d = g.d, isSec = d.j === undefined, key = dropKey(g.y + l.scrollTop - g.scroll0, g.secs, g.rows, isSec);
+    // sopra se stesso: nessun varco, resta dov'è
+    const next = isSec ? (d.s + 1) + ':sec' : d.s + ':' + (d.j + 1 < S.secs[d.s].slots.length ? d.j + 1 : 'end');
+    const over = key === next || key === d.s + ':' + (isSec ? 'sec' : d.j) ? null : key;
+    if (over === S.over) return;
+    S.over = over; $$('.gap.on').forEach((x) => x.classList.remove('on'));
+    const gap = over && $(`[data-gap="${over}"]`); if (gap) gap.classList.add('on');
+  };
+  const start = () => {
+    const l = list(); if (!l || !g.el.isConnected) { g = null; return; }
+    const pos = (el) => { const r = el.getBoundingClientRect(); return { mid: r.top + r.height / 2, bottom: r.bottom }; };
+    g.on = true; g.scroll0 = l.scrollTop; S.drag = g.d; S.over = null;
+    g.secs = $$('.sec', l).map(pos);
+    g.rows = $$('[data-row]', l).map((el) => { const [s, j] = el.dataset.row.split(':').map(Number); return Object.assign({ s, j }, pos(el)); });
+    const r = g.el.getBoundingClientRect(), gh = g.el.cloneNode(true);
+    gh.classList.add('ghost'); Object.assign(gh.style, { width: r.width + 'px', left: r.left + 'px', top: r.top + 'px' });
+    g.ghost = document.body.appendChild(gh);
+    g.el.classList.add('dragging'); document.body.classList.add('moving');
+    const roll = () => {                         // vicino ai bordi la lista scorre da sola
+      const q = list(); if (!g || !g.on || !q) return;
+      const b = q.getBoundingClientRect(), v = g.y < b.top + 36 ? g.y - b.top - 36 : g.y > b.bottom - 36 ? g.y - b.bottom + 36 : 0;
+      if (v) { q.scrollTop += Math.max(-12, Math.min(12, v / 3)); aim(); }
+      requestAnimationFrame(roll);
+    };
+    roll(); aim();
+  };
+  const end = (drop) => {
+    if (!g) return; clearTimeout(g.hold);
+    const was = g, over = S.over; g = null; if (!was.on) return;
+    was.ghost.remove(); document.body.classList.remove('moving');
+    S.drag = S.over = null; S.dragEnd = Date.now();   // il clic che segue il rilascio non deve selezionare o rinominare
+    if (drop && over) { moveTo(S.secs, was.d, over); saveSchedule(); }
+    renderMain();
+  };
+  document.addEventListener('pointerdown', (e) => {
+    const l = list(); if (g || !l || !l.contains(e.target) || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('.xbtn, input, .sec-add')) return;
+    const row = e.target.closest('[data-row]'), head = e.target.closest('.sec-head'); if (!row && !head) return;
+    const el = row || head.closest('.sec'), [s, j] = row ? row.dataset.row.split(':').map(Number) : [+el.dataset.sec];
+    g = { el, d: row ? { s, j } : { s }, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, touch: e.pointerType === 'touch' };
+    if (g.touch) g.hold = setTimeout(() => g && start(), 350);   // col dito: si tiene premuto, così la lista scorre ancora
   });
+  document.addEventListener('pointermove', (e) => {
+    if (!g) return; g.x = e.clientX; g.y = e.clientY;
+    if (g.on) return aim();
+    if (Math.hypot(g.x - g.x0, g.y - g.y0) < 6) return;
+    if (g.touch) end(false); else start();
+  });
+  document.addEventListener('touchmove', (e) => { if (g && g.on) e.preventDefault(); }, { passive: false });
+  document.addEventListener('pointerup', () => end(true));
+  document.addEventListener('pointercancel', () => end(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && g && g.on) { e.stopImmediatePropagation(); end(false); } }, true);
+  document.addEventListener('click', (e) => { if (Date.now() - (S.dragEnd || 0) < 80) { e.stopPropagation(); e.preventDefault(); } }, true);
   // file dal Finder: si lasciano su una sezione
   const isFiles = (e) => !S.drag && e.dataTransfer && [...e.dataTransfer.types].includes('Files');
   document.addEventListener('dragover', (e) => {
@@ -1672,29 +1806,6 @@ function setupDrag() {
       if (!k || !['video', 'audio'].includes(k[1])) { toast('«' + f.name + '» non è un video o un audio'); continue; }
       toast('Copio «' + f.name + '»…'); await fetch(`/api/upload?kind=${k[2]}&name=${encodeURIComponent(f.name)}`, { method: 'POST', body: f }); } loadMedia(); })();
   });
-  document.addEventListener('dragover', (e) => {
-    if (!S.drag || !list() || !list().contains(e.target)) return;
-    e.preventDefault();
-    let key = null;
-    const row = e.target.closest('[data-row]'), sec = e.target.closest('.sec');
-    if (S.drag.j === undefined) { if (sec) key = sec.dataset.sec + ':sec'; }
-    else if (row) { const [s, j] = row.dataset.row.split(':'); key = s + ':' + j; }
-    else if (sec) key = sec.dataset.sec + ':end';
-    if (key === S.over) return;
-    S.over = key;
-    $$('.gap.on').forEach((g) => g.classList.remove('on'));
-    const g = key && $(`[data-gap="${key}"]`);
-    if (g && !(S.drag.j !== undefined && (key === S.drag.s + ':' + S.drag.j || key === S.drag.s + ':' + (S.drag.j + 1))) && !(S.drag.j === undefined && key === S.drag.s + ':sec')) g.classList.add('on');
-  });
-  document.addEventListener('drop', (e) => {
-    if (!S.drag || !S.over) return; e.preventDefault();
-    const d = S.drag, [ts, tj] = S.over.split(':');
-    const s = +ts;
-    if (d.j === undefined) { const [m] = S.secs.splice(d.s, 1); S.secs.splice(s > d.s ? s - 1 : s, 0, m); }
-    else { const [m] = S.secs[d.s].slots.splice(d.j, 1); let at = tj === 'end' ? S.secs[s].slots.length : +tj; if (d.s === s && tj !== 'end' && d.j < at) at -= 1; S.secs[s].slots.splice(at, 0, m); }
-    S.drag = S.over = null; saveSchedule(); renderMain();
-  });
-  document.addEventListener('dragend', () => { if (S.drag) { S.drag = S.over = null; renderMain(); } });
 }
 
 /* anteprima nel pannello: zoom con la rotella, trascinare per spostarsi,
@@ -1899,6 +2010,14 @@ const act = {
     $$('#hymnList .list-row').forEach((r) => r.classList.toggle('sel', r.dataset.i === d.i));
     const pv = $('#hymnPrev'); pv.innerHTML = hymnPrevHtml(); pv.classList.toggle('open', S.sheet); hydrateThumbs(); },
   baseOnly: (el) => { S.baseOnly = !S.baseOnly; el.classList.toggle('on', S.baseOnly); $('#hymnList').innerHTML = hymnListHtml(); },
+  topicMode: (el, d) => { S.hymnTopic = d.v ? '' : null; S.hymnQ = ''; renderMain(); },
+  topic: (el, d) => { S.hymnTopic = d.k; S.sheet = false; S.hymnQ = ''; if (!inTopic(S.hymns[S.hymnSel] || {})) S.hymnSel = Math.max(0, S.hymns.findIndex(inTopic)); renderMain(); const l = $('#hymnList'); if (l) l.scrollTop = 0; },
+  topicEdit: () => { const h = S.hymns[S.hymnSel], on = topicsOf(h);
+    modal(`<div style="font-size:18px;font-weight:750">Argomenti di «${esc(h.title)}»</div>
+      <div class="topics" id="topicPick">${Object.entries(S.topics).map(([k, l]) => `<button class="${on.includes(k) ? 'on' : ''}" data-a="topicToggle" data-k="${k}" aria-pressed="${on.includes(k)}"><b>${esc(l)}</b></button>`).join('')}</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-a="closeModal">Annulla</button><button class="btn pri" data-a="topicSave" data-p="${esc(h.path)}">Salva</button></div>`, 620); },
+  topicToggle: (el) => el.setAttribute('aria-pressed', el.classList.toggle('on')),
+  topicSave: (el, d) => { setSetting('hymn_topics', Object.assign({}, S.settings.hymn_topics, { [d.p]: $$('#topicPick .on').map((b) => b.dataset.k) })); closeModal(); renderMain(); toast('Argomenti salvati'); },
   dbMenu: () => { S.dbMenu = !S.dbMenu; renderMain(); },
   pickDb: (el, d) => { S.hymnsDb = d.p; S.dbMenu = false; S.hymns = []; S.hymnSel = 0; setSetting('last_database', d.p); renderMain(); loadHymns(); },
   projHymnLib: () => { const h = S.hymns[S.hymnSel]; projHymn({ number: h.number, title: h.title, path: h.path, slides_text: h.slides, audio_path: h.audio }, 0, null); },
@@ -1926,7 +2045,7 @@ const act = {
   editHymn: async (el, d) => {
     const data = await getSlides(d.p); if (!data) return toast('Questo PowerPoint non si legge');
     const ed = hymnEdit(d.p) || {};
-    S.he = { path: d.p, data, i: Math.min(1, data.slides.length - 1), texts: Object.assign({}, ed.texts || {}), scale: ed.scale || 1, scales: Object.assign({}, ed.scales || {}) };
+    S.he = { path: d.p, data, i: Math.min(1, data.slides.length - 1), texts: Object.assign({}, ed.texts || {}), scale: ed.scale || 1, scales: Object.assign({}, ed.scales || {}), boxes: Object.assign({}, ed.boxes || {}) };
     renderHymnEditor();
   },
   heSlide: (el, d) => { S.he.i = +d.i; S.he.confirm = -1; heShow(); },
@@ -1947,7 +2066,8 @@ const act = {
     await setSetting('hymn_edits', ed); S.de = null; closeModal(); toast('Salvato · il file originale resta com\'era');
     if (S.live.kind === 'deck' && S.live.file === de.path) projDeck(S.live.slotId, S.live.i);
     renderMain(); },
-  heFmt: (el, d) => { const t = $('#heText'); t.focus(); document.execCommand(d.v); S.he.texts[S.he.i] = heRead(t); $('#hePrev').innerHTML = thumb(S.he.data, S.he.i, heEdit()); },
+  heFmt: (el, d) => { const t = $('#heText'); t.focus(); document.execCommand(d.v); S.he.texts[S.he.i] = heRead(t); hePrev(); },
+  heAmenReset: () => { delete S.he.boxes[S.he.i + '.' + heAmen(S.he.i)]; hePrev(); },
   heScaleAll: () => { S.he.scale = heScaleNow(); S.he.scales = {}; renderHymnEditor(); },
   heDel: async () => { const he = S.he, i = he.i;
     if (he.data.slides.length < 2) return toast('Un inno deve avere almeno una diapositiva');
@@ -1955,8 +2075,9 @@ const act = {
     const r = await api.post('/api/hymn/slide-delete', { path: he.path, index: i }); if (!r.ok) return toast('Non sono riuscito a eliminarla');
     delete S.slidesCache[slidesUrl(he.path)]; const data = await getSlides(he.path); if (!data) return closeModal();
     const shift = (o) => { const t = {}; Object.entries(o).forEach(([k, v]) => { k = +k; if (k !== i) t[k - (k > i)] = v; }); return t; };
+    const boxes = {}; Object.entries(he.boxes).forEach(([k, v]) => { const [a, c] = k.split('.').map(Number); if (a !== i) boxes[(a - (a > i)) + '.' + c] = v; });
     const eds = Object.assign({}, S.settings.hymn_edits || {}); if (r.edit) eds[he.path] = r.edit; S.settings.hymn_edits = eds;
-    Object.assign(he, { data, texts: shift(he.texts), scales: shift(he.scales), i: Math.min(i, data.slides.length - 1), confirm: -1 }); renderHymnEditor(); renderMain(); toast('Diapositiva eliminata'); },
+    Object.assign(he, { data, texts: shift(he.texts), scales: shift(he.scales), boxes, i: Math.min(i, data.slides.length - 1), confirm: -1 }); renderHymnEditor(); renderMain(); toast('Diapositiva eliminata'); },
   delHymn: async (el, d) => {
     if (S.delHymn !== d.p) { S.delHymn = d.p; $('#hymnPrev').innerHTML = hymnPrevHtml(); return; }
     const r = await api.post('/api/hymn/delete', { path: d.p }); S.delHymn = null; if (!r.ok) return toast('Non sono riuscito a eliminarlo');
@@ -1964,11 +2085,11 @@ const act = {
   heSave: async () => { const ed = Object.assign({}, S.settings.hymn_edits || {}); const he = S.he;
     const texts = {}; Object.entries(he.texts).forEach(([k, v]) => { if (Array.isArray(v) || v !== he.data.text[k]) texts[k] = v; });
     const scales = {}; Object.entries(he.scales).forEach(([k, v]) => { if (v !== he.scale) scales[k] = v; });
-    if (!Object.keys(texts).length && he.scale === 1 && !Object.keys(scales).length) delete ed[he.path]; else ed[he.path] = { scale: he.scale, scales, texts };
+    if (!Object.keys(texts).length && he.scale === 1 && !Object.keys(scales).length && !Object.keys(he.boxes).length) delete ed[he.path]; else ed[he.path] = { scale: he.scale, scales, texts, boxes: he.boxes };
     await setSetting('hymn_edits', ed); closeModal(); toast('Inno salvato · il file originale resta com\'era');
     if (S.live.kind === 'hymn' && S.live.file === he.path) setLive(Object.assign({}, S.live, { edit: ed[he.path] || null }), true);
     renderMain(); },
-  heReset: () => { S.he.texts = {}; S.he.scale = 1; S.he.scales = {}; renderHymnEditor(); },
+  heReset: () => { S.he.texts = {}; S.he.scale = 1; S.he.scales = {}; S.he.boxes = {}; renderHymnEditor(); },
   importHymn: () => { S.dbMenu = false; S.importSrc = '';
     const nextNum = String(Math.max(0, ...S.hymns.map((h) => parseInt(h.number, 10) || 0)) + 1).padStart(3, '0');
     const lab = 'display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:650;color:var(--sub)';
@@ -2094,6 +2215,10 @@ const act = {
     if (b.dataset.p !== h.audio) { b.src = amedia(h.audio); b.dataset.p = h.audio; S.baseTitle = h.number + ' — ' + h.title; }
     b.play(); renderDock(); if (REMOTE) toast('Base avviata sul Mac · controlla da «In onda»'); },
   imgZoom: (el, d) => { setTimeout(() => { if ($('#bigPrev')) $$('#detail [data-a="imgZoom"][data-d="0"]').forEach((b) => { b.textContent = Math.round((S.live.iz || 1) * 100) + '%'; }); }); const z = +d.d ? Math.min(6, Math.max(1, (S.live.iz || 1) * (+d.d > 0 ? 1.25 : 0.8))) : 1; S.live.iz = z; if (z === 1) { S.live.icx = 0.5; S.live.icy = 0.5; } pushView(); renderDock(); },
+  wrapYear: async (el, d) => { el.disabled = true; el.textContent = 'Un momento…'; await loadWrap(+d.v); },
+  openWrap: () => { S.wrap = null; S.cat = 'riepilogo'; S.view = 'impostazioni'; closePops(); renderMain(); },
+  projWrap: (el, d) => { const w = S.wrap, n = wrappedCards(w).length; setLive({ kind: 'wrapped', style: 'wrapped', file: 'wrapped:' + w.year, d: w, i: +d.i, count: n, label: 'Riepilogo ' + w.year, sub: 'Scheda ' + (+d.i + 1) + ' di ' + n }); },
+  clockToggle: async () => { await setSetting('clock_show', !clockOn()); renderDock(); if (S.view === 'impostazioni') renderMain(); },
   ptrToggle: () => { S.ptrOn = !S.ptrOn; setTimeout(() => $$('#detail [data-a="ptrToggle"]').forEach((b) => { b.classList.toggle('on', S.ptrOn); b.textContent = S.ptrOn ? 'Puntatore acceso' : 'Puntatore'; })); if (!S.ptrOn) { S.live.ptr = null; pushView(); } renderDock(); },
   mediaRename: (el, d) => { const m = S.media[+d.i]; S.renIdx = +d.i;
     modal(`<div style="font-size:18px;font-weight:750">Rinomina</div><input class="field" id="renName" value="${esc(m.name)}" autofocus>
@@ -2132,7 +2257,7 @@ const act = {
   overlay: (el, d) => { S.live.overlay = S.live.overlay === d.v ? null : d.v; pushLive(); },
   zoom: () => { S.zoom = !S.zoom; pushLive(); }, clearHl: () => { S.hl = null; pushLive(); },
   // impostazioni
-  cat: (el, d) => { S.cat = d.v; S.space = null; renderMain(); },
+  cat: (el, d) => { S.cat = d.v; S.space = null; S.wrap = null; renderMain(); },
   addDb: async () => { toast('Dopo la scelta copio l\'innario nell\'app: con molti inni ci vuole qualche minuto, aspetta il messaggio «Innario aggiunto»', false, 600000);
     const ps = await pickInto('folder', 'innari', 'Scegli la cartella dell\'innario (PowerPoint e basi musicali)'); if (!ps.length) { $('#toast').innerHTML = ''; return; }
     toast('Innario aggiunto'); const dbs = (S.settings.databases || []).concat(ps); await setSetting('databases', dbs); if (!S.hymnsDb) { S.hymnsDb = ps[0]; setSetting('last_database', ps[0]); loadHymns(); } await refreshBoot(); },

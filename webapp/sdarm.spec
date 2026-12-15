@@ -15,7 +15,7 @@ datas = [(os.path.join(ROOT, "assets"), "assets"), (os.path.join(SPECPATH, "stat
 for f in sorted(os.listdir(os.path.join(ROOT, "bibles"))):
     if f.lower().endswith(".db"):
         datas.append((os.path.join(ROOT, "bibles", f), "bibles"))
-binaries, hidden = [], ["server", "pptx_render", "cloud_bridge"]
+binaries, hidden = [], ["server", "pptx_render", "cloud_bridge", "topics", "stats"]
 hidden += ["webview.platforms.cocoa", "AppKit", "Foundation", "WebKit", "objc", "PyObjCTools.AppHelper", "Quartz", "Security", "UniformTypeIdentifiers"]
 for pkg in ("pptx", "docx", "imageio_ffmpeg", "yt_dlp", "fitz", "pymupdf", "qrcode", "certifi", "webview"):
     try:

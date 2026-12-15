@@ -27,6 +27,8 @@
   #sfondo { opacity: 0; transition: opacity .45s ease; background: radial-gradient(circle at 50% 45%, #1f4fa3, #081633 70%) center/cover no-repeat; display: flex; align-items: center; justify-content: center; }
   #sfondo .logo { width: 22vh; height: 18vh; background: #fff; -webkit-mask: url(/assets/logo-bianco.png) center/contain no-repeat; mask: url(/assets/logo-bianco.png) center/contain no-repeat; }
   .on { opacity: 1 !important; }
+  #clock { position: absolute; display: none; padding: .24em .7em; border-radius: 1em; background: rgba(0,0,0,.46); color: rgba(255,255,255,.94); pointer-events: none;
+    font: 600 3.8cqh/1.15 -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
   #hint { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 18px; border-radius: 20px; background: rgba(255,255,255,.12);
     color: rgba(255,255,255,.8); font: 600 15px -apple-system, system-ui, sans-serif; transition: opacity .6s ease; }
   .zimg { transition: transform .08s linear, transform-origin .08s linear; will-change: transform; }
@@ -48,6 +50,7 @@
   <div id="content" class="layer"></div>
   <div id="zoom" class="layer"><div id="zoomText"></div></div>
   <svg id="trail" class="layer" viewBox="0 0 1000 1000" preserveAspectRatio="none" style="width:100%;height:100%;pointer-events:none;overflow:visible;filter:drop-shadow(0 0 1.2cqh rgba(240,30,30,.45))"></svg>
+  <div id="clock"></div>
   <div id="ptr"></div>
   <div id="sfondo" class="layer"><div class="logo"></div></div>
   <div id="nero" class="layer"></div>
@@ -55,6 +58,9 @@
 <div id="hint">Clic per lo schermo intero · Esc toglie la proiezione</div>
 <script src="/static/cloud.js"></script>
 <script src="/static/shared.js"></script>
+<link rel="stylesheet" href="/static/wrapped.css">
+<script src="/static/wrapped.js"></script>
 <script src="/static/output.js"></script>
+<script src="/static/clock.js"></script>
 </body>
 </html>

@@ -132,6 +132,13 @@ h1 { margin: 0; font-size: 27px; font-weight: 750; letter-spacing: -0.025em; lin
 .row .xbtn { position: absolute; right: 8px; top: 50%; margin-top: -12px; }
 .gap { height: 0; margin: 0; border-radius: 14px; border: 0 dashed transparent; opacity: 0; transition: height .32s var(--ease), margin .32s var(--ease), opacity .2s; }
 .gap.on { height: 50px; margin: 3px 0; opacity: 1; border: 1.5px dashed var(--accent); background: rgba(61,123,240,.10); }
+.sched-list { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sched-list input { user-select: text; -webkit-user-select: text; }
+.ghost { position: fixed; z-index: 90; margin: 0 !important; pointer-events: none; background: var(--solid) !important; border-radius: 16px; opacity: .94;
+  box-shadow: 0 14px 34px rgba(0,0,0,.4), inset 0 0 0 1.5px rgba(90,140,250,.65) !important; transition: none !important; }
+.sec.ghost { padding: 4px 10px; max-height: 260px; overflow: hidden; }
+body.moving, body.moving * { cursor: grabbing !important; }
+body.moving iframe { pointer-events: none; }   /* sopra l'anteprima il puntatore non si perde */
 .empty-sec { padding: 10px 12px; border-radius: 14px; border: 1px dashed var(--line2); color: var(--faint); font-size: 12px; }
 .sched-foot { padding: 10px; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; border-top: 1px solid var(--line); }
 .inline-edit { height: 26px; padding: 0 6px; border-radius: 8px; border: 0; outline: none; box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--card); font-size: 12px; font-weight: 700; }
@@ -375,3 +382,19 @@ html.phone .bib .bsec { flex: none; margin-top: 8px; }
 .bsec-r { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
 .recent { display: flex; flex-wrap: wrap; gap: 6px; }
 .recent .btn { height: 34px; }
+
+/* inni per argomento · Amen da spostare */
+.topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.topics button { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; text-align: left; padding: 12px 14px; border-radius: 14px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); transition: background .25s ease; }
+.topics button:hover { background: var(--sel); }
+.topics button.on { background: var(--accent); color: #fff; }
+.topics span { font-size: 12.5px; color: var(--sub); }
+.topic-head { display: flex; align-items: center; gap: 10px; padding: 2px 4px 10px; }
+.topic-head span { color: var(--faint); font-size: 12.5px; }
+#hePrev { position: relative; user-select: none; -webkit-user-select: none; }
+.amen { position: absolute; cursor: move; touch-action: none; border: 1.5px dashed rgba(90,150,255,.9); border-radius: 4px; box-sizing: border-box; }
+/* telefono: «Tutti / Per argomento» su una riga sua, larga */
+.phone .inn-head { flex-wrap: wrap; }
+.phone .inn-head .seg { order: 9; width: 100%; box-sizing: border-box; }
+.phone .inn-head .seg button { flex: 1; white-space: nowrap; }
+.phone label:has([data-a="baseOnly"]) input { min-width: 0; flex: 1 1 0; }

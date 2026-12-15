@@ -76,6 +76,7 @@ function build(s) {
     if (data && data.slides[s.i]) return { bg: '#000', html: `<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:${data.ratio};width:min(100%,calc(100cqh*${data.ratio}));container-type:size;overflow:hidden">${slideHTML(data.slides[s.i], s.i, s.edit)}</div>` };
     s = Object.assign({}, s, { style: 'hymn' });          // PowerPoint illeggibile: solo testo
   }
+  if (s.kind === 'wrapped') return { bg: '#0b1020', html: wrappedHTML(s.d, s.i) };
   switch (s.style) {
     case 'domanda': return {
       bg: plainBg, html: `
@@ -218,7 +219,7 @@ function show(s) {
   $('#sfondo').classList.toggle('on', ov === 'sfondo');
   if (ST.background_image) $('#sfondo').style.background = `url("${media(ST.background_image)}") center/contain no-repeat #000`;
   if (ov === 'congela') return;                       // la sala resta ferma
-  const key = JSON.stringify(Object.assign({}, s, { hl: null, zoom: null, overlay: null, from: null, playing: null, pos: null, at: null, vrate: null, iz: null, icx: null, icy: null, ptr: null, draw: null, b: null, sub: null }));
+  const key = JSON.stringify(Object.assign({}, s, { hl: null, zoom: null, overlay: null, from: null, playing: null, pos: null, at: null, vrate: null, iz: null, icx: null, icy: null, ptr: null, draw: null, b: null, sub: null, dur: null }));
   if (key !== shownKey) {
     // PowerPoint: la transizione scelta nel file; il resto sfuma (niente tagli netti)
     const sd = s.style === 'pptx' && slidesCache[s.src || '/api/slides?p=' + encodeURIComponent(s.file)];
@@ -241,6 +242,7 @@ function show(s) {
       const c = $('#content'); c.innerHTML = out.html; c.classList.remove('fadein'); void c.offsetWidth;
       if (tr) slideTrans(tr, prev, c); else c.classList.add('fadein');
       document.querySelectorAll('#content .fit').forEach((el) => fit(el, +el.dataset.max));
+      if (s.kind === 'wrapped') countUp(c);
       if (out.timer) { const upd = () => { const r = s.paused != null ? s.paused : Math.max(0, Math.round((s.endAt - Date.now()) / 1000)); const el = $('#tval'); if (el) el.textContent = Math.floor(r / 60).toString().padStart(2, '0') + ':' + String(r % 60).padStart(2, '0'); }; upd(); if (s.paused == null) timerT = setInterval(upd, 250); }
     }
   }
@@ -248,6 +250,7 @@ function show(s) {
   syncImage(s);
   highlight(s);
   applyBuild(s);
+  if (window.placeClock) placeClock();
 }
 
 /* ── animazioni dei PowerPoint: un passo per ogni «Avanti» ─────────────── */
@@ -401,11 +404,11 @@ window.addEventListener('resize', () => { shownKey = ''; show(cur); });
   if (EMBED || window.CLOUD) xf('/api/live').then((r) => r.json()).then((l) => show(l.state || { kind: 'none' }));
   es.onmessage = async (e) => {
     const m = JSON.parse(e.data);
-    if (m.view) { Object.assign(cur, m.view); syncImage(cur); return; }   // puntatore e zoom: veloce, senza ridisegnare
+    if (m.view) { Object.assign(cur, m.view); syncImage(cur); placeClock(); return; }   // puntatore e zoom: veloce, senza ridisegnare
     if ('state' in m) show(m.state || { kind: 'none' });
     if (m.sync === 'slides') { Object.keys(slidesCache).forEach((u) => { if (slidesCache[u] && slidesCache[u].pending) delete slidesCache[u]; }); shownKey = ''; show(cur); }
     if (m.sync === 'fonts') { document.querySelectorAll('link[href^="/fonts.css"]').forEach((l) => { l.href = '/fonts.css?' + Date.now(); }); setTimeout(() => { shownKey = ''; show(cur); }, 500); }
     if (m.sync === 'settings') { const before = looks(ST); ST = (await (await xf('/api/bootstrap')).json()).settings || {};
-      if (looks(ST) !== before) { shownKey = ''; show(cur); } }   // es. cambiare la lingua nel pannello non ridisegna la sala
+      if (looks(ST) !== before) { shownKey = ''; show(cur); } else placeClock(); }   // es. cambiare la lingua nel pannello non ridisegna la sala
   };
 })();

@@ -42,6 +42,8 @@ from core import bible_ref                 # noqa: E402
 from core.bible import BibleLibrary        # noqa: E402
 from core.database import load_database    # noqa: E402
 import pptx_render                         # noqa: E402
+import stats                               # noqa: E402
+from topics import TOPICS, topics_of       # noqa: E402
 from pptx import Presentation              # noqa: E402
 
 STATIC = os.path.join(ROOT, "webapp", "static")
@@ -57,7 +59,7 @@ def hymn_links_default():
         return []
 ASSETS = os.path.join(ROOT, "assets")
 PORT = int(os.environ.get("SDARM_PORT") or os.environ.get("PORT") or "8765")
-VERSION = "2.0.17"
+VERSION = "2.0.18"
 # identifica questa copia dell'app: l'avvio spegne i motori di versioni precedenti
 BUILD = str(int(os.path.getmtime(sys.executable if FROZEN else os.path.abspath(__file__))))
 AUDIO_EXT = (".mp3", ".m4a", ".wav", ".ogg", ".aac", ".flac")
@@ -626,7 +628,8 @@ def hymns_for(stored):
         for h in load_database(folder):
             a = (h.audio_path if h.audio_path and os.path.isfile(h.audio_path) else None) or (audio.get(int(h.number)) if h.number.isdigit() else None)
             out.append({"number": h.number, "title": h.title, "path": rel(h.file_path),
-                        "audio": rel(a) if a else "", "slides": h.slides_text})
+                        "audio": rel(a) if a else "", "slides": h.slides_text,
+                        "topics": topics_of(h.title, h.slides_text, os.path.basename(folder.rstrip("/")), h.number)})
         borrow_audio(folder, out)
         _hymn_cache[folder] = out
     return _hymn_cache[folder]
@@ -685,6 +688,29 @@ def broadcast(state):
             q.put(msg)
     if BRIDGE:
         BRIDGE.push(msg)
+
+
+DIARY = stats.Diary(os.path.join(DATA, "config", "statistiche.jsonl"))
+
+
+def note_live(state):
+    """Segna nel diario quello che si vede in sala (per il riepilogo di fine anno)."""
+    sid = state.get("slotId")
+    role = next((sl["data"].get("role") or "" for sec in settings.get("schedule") or [] for sl in sec.get("slots") or []
+                 if sid and sl.get("id") == sid and isinstance(sl.get("data"), dict)), "")
+    DIARY.live(state, outputs_n() > 0, role if state.get("kind") == "hymn" else "")
+
+
+def wrapped(year):
+    mine, dbs = settings.get("hymn_topics") or {}, [d for d in settings.get("databases", []) if os.path.isdir(R(d))]
+    topics, total = {}, {}
+    for d in dbs:
+        hy = hymns_for(d)
+        total[os.path.basename(R(d).rstrip("/"))] = len(hy)
+        topics.update({h["path"]: mine.get(h["path"], h["topics"]) for h in hy})
+    ev = DIARY.read()
+    years = sorted({time.localtime(e["t"]).tm_year for e in ev} | {time.localtime().tm_year}, reverse=True)
+    return dict(stats.summary(ev, year or years[0], topics, {k: v[0] for k, v in TOPICS.items()}, total), years=years)
 
 
 def send_all(obj):
@@ -808,6 +834,7 @@ class Handler(BaseHTTPRequestHandler):
             "langs": [{"code": c, "label": bible.language_label(c)} for c in bible.languages()],
             "live": live,
             "hymn_links": hymn_links_default(),
+            "topics": {k: v[0] for k, v in TOPICS.items()},
         }
 
     def _loopback(self):
@@ -924,8 +951,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": False, "hymns": []})
             hy = hymns_for(folder)
             if q.get("lite"):            # telefono: solo numero, titolo e base (il testo si cerca sul Mac)
-                hy = [{k: h.get(k) for k in ("number", "title", "path", "audio", "audio_from", "audio_sung")} for h in hy]
+                hy = [{k: h.get(k) for k in ("number", "title", "path", "audio", "audio_from", "audio_sung", "topics")} for h in hy]
             return self._json({"ok": True, "hymns": hy})
+        if p == "/api/wrapped":
+            return self._json(wrapped(int(q.get("year") or 0)))
         if p == "/api/bible/books":
             return self._json(bible.books(q.get("lang", "it")))
         if p == "/api/bible/chapters":
@@ -1146,10 +1175,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"ok": True, "path": rel(dest)})
         if p == "/api/cmd":
             # telefono -> Mac (comandi) e Mac -> telefono (stato audio e timer)
-            send_all(self._body())
+            b = self._body()
+            send_all(b)
+            if self._local() and isinstance(b.get("status"), dict):
+                DIARY.status(b["status"])
             return self._json({"ok": True})
         if p == "/api/live":
-            broadcast(self._body())
+            b = self._body()
+            broadcast(b)
+            note_live(b)
             return self._json({"ok": True, "v": live["v"]})
         if p == "/api/pick":
             # finestra del Mac per scegliere; poi il file entra nella libreria
@@ -1250,10 +1284,12 @@ class Handler(BaseHTTPRequestHandler):
             ids.remove(ids[i])
             prs.save(src)
             ed = (settings.get("hymn_edits") or {}).get(b["path"])
-            if ed and ed.get("texts"):
-                ed["texts"] = {str(int(k) - (int(k) > i)): v for k, v in ed["texts"].items() if int(k) != i}
-            if ed and ed.get("scales"):
-                ed["scales"] = {str(int(k) - (int(k) > i)): v for k, v in ed["scales"].items() if int(k) != i}
+            for f in ("texts", "scales"):
+                if ed and ed.get(f):
+                    ed[f] = {str(int(k) - (int(k) > i)): v for k, v in ed[f].items() if int(k) != i}
+            if ed and ed.get("boxes"):      # «diapositiva.riquadro»
+                ks = [(k, *map(int, k.split("."))) for k in ed["boxes"]]
+                ed["boxes"] = {f"{a - (a > i)}.{c}": ed["boxes"][k] for k, a, c in ks if a != i}
             if ed:
                 save_settings()
             _hymn_cache.clear()

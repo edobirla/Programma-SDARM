@@ -97,7 +97,7 @@ def native_window(port):
             AppHelper.callAfter(lights)
             time.sleep(1.5)
     w.events.shown += lambda: threading.Thread(target=keep_lights, daemon=True).start()
-    w.events.closed += lambda: (close_native_outputs(), os._exit(0))   # chiuso il pannello si chiude tutto
+    w.events.closed += lambda: (server.DIARY.flush(), close_native_outputs(), os._exit(0))   # chiuso il pannello si chiude tutto
     server.NATIVE = {"open": lambda: native_outputs(port), "close": close_native_outputs, "count": lambda: len(OUTS)}
     webview.start()
     return True
@@ -166,5 +166,6 @@ if __name__ == "__main__":
     if not native_window(port):                  # senza pywebview (sviluppo): Chrome
         threading.Timer(0.8, open_panel, [port]).start()
         threading.Event().wait()
+    server.DIARY.flush()
     server.close_outputs()                        # finestra chiusa: si spegne tutto
     os._exit(0)
