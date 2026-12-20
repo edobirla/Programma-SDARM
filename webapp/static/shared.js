@@ -159,3 +159,25 @@ if (window.MutationObserver) {
   window.addEventListener('resize', () => window.fitSlideText(true));
   if (document.fonts) document.fonts.addEventListener('loadingdone', () => window.fitSlideText(true));
 }
+
+/* orologio sul logo dell'animazione di attesa: ore intorno e lancette sopra, senza cerchio.
+   ponytail: misure del logo in church-idle-loop.mp4 (1920×1080, centro 960,497); con un video diverso vanno ritoccate qui */
+window.CLOCK_DIALS = [['lineette', 'Lineette'], ['quattro', '3, 6, 9, 12'], ['dodici', 'Tutti i numeri']];
+window.idleClockStyle = (st) => (st.idle_clock === undefined ? 'lineette' : st.idle_clock);
+window.HAND_COLOR = '#2f7de1';
+window.logoClock = (dial, color, small) => {
+  const col = /^#[0-9a-f]{6}$/i.test(color) ? color : HAND_COLOR, [r, g, b] = [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16));
+  const edge = r * .3 + g * .59 + b * .11 < 90 ? '#fff' : '#14191c';   // bordo a contrasto: si vede sia sul logo sia sul fondo scuro
+  const X = 960, Y = 497, d = new Date(), m = d.getMinutes() * 6 + d.getSeconds() / 10, h = (d.getHours() % 12) * 30 + m / 12; let out = '';
+  for (let i = 1; dial && i <= 12; i++) {
+    const q = i % 3 === 0, a = i * Math.PI / 6;
+    if (dial === 'dodici' || (dial === 'quattro' && q)) out += `<text x="${(X + 375 * Math.sin(a)).toFixed(1)}" y="${(Y - 375 * Math.cos(a)).toFixed(1)}" dy=".355em" text-anchor="middle" font-size="${q ? 76 : 60}" font-weight="600" fill="#fff">${i}</text>`;
+    else out += `<line x1="${X}" y1="${Y - 400}" x2="${X}" y2="${Y - (q ? 340 : 362)}" transform="rotate(${i * 30} ${X} ${Y})" stroke="#fff" stroke-width="${q ? 13 : 8}" stroke-linecap="round"/>`;
+  }
+  const hand = (k, len, w, deg) => `<g data-hand="${k}" transform="rotate(${deg} ${X} ${Y})">${[[edge, w + 12], [col, w]].map(([c, sw]) => `<line x1="${X}" y1="${Y}" x2="${X}" y2="${Y - len}" stroke="${c}" stroke-width="${sw}" stroke-linecap="round"/>`).join('')}</g>`;
+  if (dial) out += hand('h', 185, 24, h) + hand('m', 300, 15, m) + `<circle cx="${X}" cy="${Y}" r="20" fill="${col}" stroke="${edge}" stroke-width="6"/>`;
+  return `<svg viewBox="${small ? '520 57 880 880' : '0 0 1920 1080'}" preserveAspectRatio="xMidYMid slice" style="display:block;width:100%;height:100%;font-family:-apple-system,system-ui,sans-serif" role="img" aria-label="Orologio">${small ? `<image href="/assets/logo-bianco.png" x="740" y="313" width="440" height="368"/>` : ''}${out}</svg>`;
+};
+// le lancette camminano da sole, senza ridisegnare il resto
+setInterval(() => document.querySelectorAll('[data-hand]').forEach((g) => { const d = new Date(), m = d.getMinutes() * 6 + d.getSeconds() / 10;
+  g.setAttribute('transform', `rotate(${g.dataset.hand === 'm' ? m : (d.getHours() % 12) * 30 + m / 12} 960 497)`); }), 1000);

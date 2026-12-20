@@ -4,7 +4,7 @@ import os
 from core.paths import config_dir
 
 # Module-level (not a function) on purpose: headless tests monkey-patch this
-# before importing ui.app — see HANDOFF.md.
+# before importing ui.app.
 SETTINGS_PATH = os.path.join(config_dir(), "settings.json")
 
 DEFAULTS = {

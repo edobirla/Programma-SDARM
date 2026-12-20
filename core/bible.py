@@ -1,6 +1,6 @@
 """Bible library — reads bundled SQLite bibles from <app>/bibles/*.db.
 
-Each .db is produced by tools/convert_bib.py from a BibleShow .bib file and is
+Each .db is produced by core/convert_bib.py from a BibleShow .bib file and is
 fully self-contained (verses + book structure + metadata). At runtime NO external
 tool (mdbtools, access-parser) is required.
 
@@ -133,7 +133,8 @@ class BibleLibrary:
                       key=lambda c: order.index(c) if c in order else 99)
 
     def language_label(self, code: str) -> str:
-        return LANGUAGE_LABELS.get(code, code.upper())
+        v = self._ver(code)
+        return LANGUAGE_LABELS.get(code) or (v and v.language) or code.upper()
 
     def versions(self, lang: str) -> List[Tuple[str, str]]:
         """Returns [(short, full), ...] for a language."""

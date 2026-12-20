@@ -183,7 +183,9 @@ function buildIdle() {
   if (!prof.template && !ST.idle_video && !ST.idle_text) return null;
   const vid = ST.idle_video ? `<video src="${media(ST.idle_video)}" autoplay loop muted playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>` : '';
   const txt = ST.idle_text ? `<div class="box center fit" data-max="${(prof.max_sizes || {}).testo || 120}" style="${boxStyle(B.testo)};color:${C.testo || '#fff'};font-family:'${prof.font_family || 'Helvetica'}';font-weight:650"><div>${esc(ST.idle_text)}</div></div>` : '';
-  return { bg: prof.template ? `url("${media(prof.template)}") center/cover no-repeat, #000` : '#000', html: vid + txt };
+  const dial = ST.idle_video ? idleClockStyle(ST) : '';
+  const clk = dial ? `<div class="layer">${logoClock(dial, ST.idle_clock_color)}</div>` : '';
+  return { bg: prof.template ? `url("${media(prof.template)}") center/cover no-repeat, #000` : '#000', html: vid + clk + txt };
 }
 
 /* transizioni delle diapositive come in PowerPoint (dir = verso del movimento) */

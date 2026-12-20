@@ -17,7 +17,7 @@ for f in sorted(os.listdir(os.path.join(ROOT, "bibles"))):
         datas.append((os.path.join(ROOT, "bibles", f), "bibles"))
 binaries, hidden = [], ["server", "pptx_render", "cloud_bridge", "topics", "stats"]
 hidden += ["webview.platforms.cocoa", "AppKit", "Foundation", "WebKit", "objc", "PyObjCTools.AppHelper", "Quartz", "Security", "UniformTypeIdentifiers"]
-for pkg in ("pptx", "docx", "imageio_ffmpeg", "yt_dlp", "fitz", "pymupdf", "qrcode", "certifi", "webview"):
+for pkg in ("pptx", "docx", "imageio_ffmpeg", "yt_dlp", "fitz", "pymupdf", "qrcode", "certifi", "webview", "access_parser", "construct"):
     try:
         d, b, h = collect_all(pkg)
         datas += d

@@ -190,7 +190,8 @@ async function boot() {
 /* ── telefono <-> Mac ───────────────────────────────────────────────────── */
 // dati cambiati altrove: si ricaricano (senza disturbare chi sta scrivendo)
 async function resync() {
-  const b = await api.get('/api/bootstrap');
+  const b = await api.get('/api/bootstrap'), vers = (ls) => ls.map((l) => l.code + l.active).join(), was = vers(S.langs);
+  S.langs = b.langs; if (vers(S.langs) !== was) { loadBooks(); loadLesson(); }   // versione della Bibbia cambiata altrove
   S.settings = b.settings || {}; S.prayers = b.prayers || []; S.dbs = b.dbs; S.linksDefault = b.hymn_links || [];
   if (!S.drag) S.secs = (b.schedule || []).map((s) => ({ id: s.id || uid(), name: s.name, time: s.time || '', slots: s.slots || [] }));
   const a = document.activeElement;
@@ -251,7 +252,7 @@ function applyStatus(st) {
   if (flags !== lastFlags) { lastFlags = flags; renderDock(); if (S.view === 'scaletta' && $('#timerBig')) $('#detail').innerHTML = detailHtml(); }
   ['#baseAudio', '#pmAudio'].forEach((k) => RA[k].dispatchEvent(new Event('timeupdate')));
 }
-async function refreshBoot() { const b = await api.get('/api/bootstrap'); S.dbs = b.dbs; S.settings = b.settings; renderMain(); }
+async function refreshBoot() { const b = await api.get('/api/bootstrap'); S.dbs = b.dbs; S.langs = b.langs; S.settings = b.settings; renderMain(); }
 async function loadHymns(force) {
   if (!S.hymnsDb) { S.hymns = []; return; }
   // già caricato: subito, senza aspettare
@@ -1060,8 +1061,8 @@ function viewBibbia() {
         <button class="btn sm phone-only" data-a="bibStep" data-v="1" style="align-self:flex-start">${svg('prev', 14, false, 2.4)}Capitoli e versetti</button>
         <div style="display:flex;align-items:center;gap:10px;min-height:44px;position:sticky;top:0;z-index:2;background:var(--solid);border-radius:14px;padding:4px 4px 4px 10px"><span style="font-size:21px;font-weight:750;flex:1">${esc(bookName(b.book))} ${b.chapter}:${b.verse}</span>
           ${S.replaceSlot ? '<button class="btn sm pri" data-a="useVerse">Usa questo versetto</button>' : '<button class="btn sm" data-a="addVerse">+ Scaletta</button>'}<button class="btn sm pri" data-a="projVerse">Proietta</button></div>
-        ${b.verses.map(([n, t]) => `<button class="list-row ${n === liveV ? '' : n === b.verse ? 'sel' : ''}" ${n === liveV ? 'id="bibLive"' : n === b.verse ? 'id="bibSel"' : ''} data-a="verseNum" data-v="${n}" style="align-items:flex-start;font-size:16px;${n === liveV ? 'background:rgba(52,199,89,.14);box-shadow:inset 0 0 0 1.5px rgba(52,199,89,.5)' : 'background:var(--fill)'}">
-          <b style="width:28px;color:#de7949;flex-shrink:0">${n}</b><span style="flex:1;line-height:1.5">${esc(t)}</span>${n === liveV ? '<b style="color:#2fb350;font-size:11px">IN ONDA</b>' : ''}</button>`).join('')}
+        ${b.verses.map(([n, t]) => `<button class="list-row ${n === liveV ? '' : n === b.verse ? 'sel' : ''}" ${n === liveV ? 'id="bibLive"' : n === b.verse ? 'id="bibSel"' : ''} data-a="verseText" data-v="${n}" style="align-items:flex-start;font-size:16px;${n === liveV ? 'background:rgba(52,199,89,.14);box-shadow:inset 0 0 0 1.5px rgba(52,199,89,.5)' : 'background:var(--fill)'}">
+          <b data-a="verseNum" data-v="${n}" style="width:54px;box-sizing:border-box;color:#de7949;flex-shrink:0;margin:-11px -12px -11px -14px;padding:11px 12px 11px 14px;align-self:stretch">${n}</b><span style="flex:1;line-height:1.5">${esc(t)}</span>${n === liveV ? '<b style="color:#2fb350;font-size:11px">IN ONDA</b>' : ''}</button>`).join('')}
       </div>
     </div></section>`;
 }
@@ -1146,7 +1147,7 @@ async function pickInto(kind, library, prompt, types, multiple) {
 }
 const fileName = (p) => (p || '').split('/').filter(Boolean).pop() || '';
 const CATS = [['versione', 'Versione e backup'], ['riepilogo', 'Riepilogo dell\'anno'], ['generale', 'Generale'], ['innari', 'Innari'], ['lezione', 'Lezione'], ['grafiche', 'Grafiche e sfondi'],
-  ['versetti', 'Versetti e testi'], ['pausa', 'Pausa e timer'], ['campanello', 'Campanello'], ['offerta', 'Offerta e sfondo'], ['telefono', 'Telefono'], ['spazio', 'Spazio']];
+  ['bibbia', 'Bibbia'], ['versetti', 'Versetti e testi'], ['pausa', 'Pausa e timer'], ['campanello', 'Campanello'], ['offerta', 'Offerta e sfondo'], ['telefono', 'Telefono'], ['spazio', 'Spazio']];
 const row = (label, inner, hint) => `<div style="display:flex;align-items:center;gap:14px;min-height:44px"><div style="width:210px;flex-shrink:0"><b style="font-weight:620">${label}</b>${hint ? `<div style="font-size:11.5px;color:var(--faint)">${hint}</div>` : ''}</div><div style="flex:1;display:flex;align-items:center;gap:8px;flex-wrap:wrap">${inner}</div></div>`;
 const fileRow = (label, key, lib, types, hint, folder) => row(label, `${S.settings[key] ? `<span class="soft" style="padding:8px 12px;font-size:12.5px">${esc(fileName(S.settings[key]))}</span>` : '<span style="color:var(--faint)">Nessuno</span>'}
   <button class="btn sm" data-a="pickSetting" data-k="${key}" data-lib="${lib}" data-t="${types || ''}" data-folder="${folder ? 1 : ''}">${S.settings[key] ? 'Cambia' : 'Scegli'}…</button>
@@ -1175,10 +1176,22 @@ function viewSettings() {
       break;
     case 'generale': body = card(row('Tema', `<div class="seg"><button class="${document.documentElement.dataset.theme === 'scuro' ? 'on' : ''}" data-a="theme" data-v="scuro">Scuro</button><button class="${document.documentElement.dataset.theme === 'chiaro' ? 'on' : ''}" data-a="theme" data-v="chiaro">Chiaro</button></div>`)
         + row('Orologio sulle proiezioni', `<div class="seg">${[[true, 'Acceso'], [false, 'Spento']].map(([v, l]) => `<button class="${clockOn() === v ? 'on' : ''}" data-a="${clockOn() === v ? '' : 'clockToggle'}">${l}</button>`).join('')}</div>`, 'Piccolo, in un angolo libero: mai sopra testi o immagini, mai sugli inni')
+        + row('Orologio sul logo', `<div style="display:flex;gap:8px;flex-wrap:wrap">${[['', 'Spento']].concat(CLOCK_DIALS).map(([v, l]) => { const on = idleClockStyle(st) === v;
+            return `<button data-a="idleClock" data-v="${v}" aria-pressed="${on}" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 8px 10px;border-radius:18px;background:var(--fill);box-shadow:inset 0 0 0 2px ${on ? 'var(--accent)' : 'transparent'}">
+              <span style="width:104px;height:104px;border-radius:12px;overflow:hidden;background:radial-gradient(#3b4245,#11161a)">${logoClock(v, st.idle_clock_color, true)}</span>
+              <span style="font-size:12.5px;font-weight:650">${l}</span></button>`; }).join('')}</div>`, 'Nell\'animazione con il logo, quando non c\'è niente in onda')
+        + row('Colore delle lancette', colorIn('idle_clock_color', HAND_COLOR))
         + row('Località della chiesa', `<input class="field" data-set="church_place" value="${esc(st.church_place || 'Capolona (AR)')}" style="max-width:240px">`, 'Per il tramonto')
         + row('Coordinate', `<input class="field" data-set="church_lat" value="${esc(st.church_lat || 43.567)}" style="max-width:120px"><input class="field" data-set="church_lon" value="${esc(st.church_lon || 11.865)}" style="max-width:120px">`, 'Latitudine e longitudine, come su timeanddate.com')
-        + row('Lingua principale della Bibbia', `<div class="seg">${S.langs.map((l) => `<button class="${l.code === lang() ? 'on' : ''}" data-a="bibLang" data-v="${l.code}">${l.label}</button>`).join('')}</div>`)
 );
+      break;
+    case 'bibbia': body = card(row('Lingua principale', `<div class="seg">${S.langs.map((l) => `<button class="${l.code === lang() ? 'on' : ''}" data-a="bibLang" data-v="${l.code}">${esc(l.label)}</button>`).join('')}</div>`))
+      + card(`<span class="label">Versioni</span>${S.langs.map((l) => `<div class="soft" style="display:flex;flex-direction:column;gap:4px"><b style="font-size:13px;color:var(--sub)">${esc(l.label)}</b>
+          ${l.versions.map((v) => `<div style="display:flex;align-items:center;gap:10px;min-height:36px"><b style="width:64px;color:#de7949">${esc(v.short)}</b><span style="flex:1">${esc(v.full)}</span>
+            ${v.short === l.active ? '<span style="color:#2fb350;font-size:12.5px;font-weight:650">In uso</span>' : `<button class="btn sm" data-a="bibVersion" data-c="${esc(l.code)}" data-v="${esc(v.short)}">Usa questa</button>`}
+            ${v.mine ? `<button class="btn sm danger" data-a="bibRemove" data-c="${esc(l.code)}" data-v="${esc(v.short)}">Togli</button>` : ''}</div>`).join('')}</div>`).join('')}
+        <button class="btn pri" data-a="bibImport" style="align-self:flex-start;margin-top:6px">Aggiungi versione…</button>
+        <span style="font-size:12px;color:var(--faint)">Si aggiungono i file .bib di BibleShow: lingua e nome vengono letti dal file. Per ogni lingua scegli quale versione usare.</span>`);
       break;
     case 'innari': setTimeout(fontBox, 0); body = card(`<span class="label">Innari</span>
         ${S.dbs.length ? S.dbs.map((d) => `<div class="soft" style="display:flex;gap:10px;align-items:center"><span style="color:#888dec">${svg('db', 16)}</span><b style="flex:1">${esc(d.name)}</b>
@@ -1323,6 +1336,7 @@ function setupGraphicsEditor() {
     if (el.dataset.gsize) saveProfile(name, { max_sizes: Object.assign({}, prof.max_sizes || {}, { [el.dataset.gsize]: +el.value }) });
     if (el.dataset.gfont) saveProfile(name, { font_family: el.value });
     if (el.dataset.setc) setSetting(el.dataset.setc, el.value);
+    if (el.dataset.setc === 'idle_clock_color') document.querySelectorAll('[data-a=idleClock]').forEach((b) => { b.firstElementChild.innerHTML = logoClock(b.dataset.v, el.value, true); });   // senza ridisegnare: il selettore resta aperto
     if (el.dataset.a2 === 'prSel') { S.prSel = S.prSel || new Set(); el.checked ? S.prSel.add(+el.dataset.i) : S.prSel.delete(+el.dataset.i);
       $('#prBtn').textContent = S.prSel.size ? 'Proietta le ' + S.prSel.size + ' scelte' : 'Proietta tutto l\'elenco'; }
     if (el.dataset.a2 === 'lessonPick') { S.qIdx = 0; S.intro = false; setSetting('lesson_override_index', +el.value).then(loadLesson); }
@@ -2122,6 +2136,13 @@ const act = {
   // bibbia
   bibLang: (el, d) => { setSetting('bible_primary_lang', d.v).then(loadLesson); renderMain(); loadBooks(); toast('Lingua della Bibbia: ' + el.textContent); },
   // la selezione scorre come nella barra in alto; cambia solo l'elenco dei libri
+  bibVersion: async (el, d) => { S.langs.find((l) => l.code === d.c).active = d.v;
+    await setSetting('bible_versions', Object.assign({}, S.settings.bible_versions, { [d.c]: d.v })); renderMain(); loadBooks(); loadLesson(); },
+  bibImport: async (el) => { el.disabled = true; el.textContent = 'Un momento…'; const r = await api.post('/api/bible/import', {});
+    await refreshBoot(); loadBooks(); loadLesson(); if (r.error) toast(r.error); if (r.ok) toast('Aggiunta: ' + r.full + ' (' + r.lang + ')'); },
+  bibRemove: (el, d) => modal(`<div style="font-size:18px;font-weight:750">Togliere la versione ${esc(d.v)}?</div><div style="color:var(--sub)">Il file originale sul Mac non viene toccato.</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-a="closeModal">Annulla</button><button class="btn danger" data-a="bibRemoveGo" data-c="${esc(d.c)}" data-v="${esc(d.v)}">Togli</button></div>`, 440),
+  bibRemoveGo: async (el, d) => { closeModal(); await api.post('/api/bible/remove', { code: d.c, short: d.v }); await refreshBoot(); loadBooks(); loadLesson(); },
   testament: (el, d) => { if (S.bib.testament === d.v) return; S.bib.testament = d.v; const seg = el.closest('.seg2');
     seg.dataset.on = d.v === 'NT' ? 1 : 0; $$('button', seg).forEach((b) => b.classList.toggle('on', b === el));
     const g = $('#bookGrid'), tmp = document.createElement('div'); tmp.innerHTML = viewBibbia(); g.innerHTML = $('#bookGrid', tmp).innerHTML;
@@ -2130,6 +2151,8 @@ const act = {
   book: async (el, d) => { if (REMOTE) S.bibStep = 1; S.bib.book = +d.v; S.bib.chapter = 1; S.bib.verse = 1; await loadChapter(); },
   chapter: async (el, d) => { S.bib.chapter = +d.v; S.bib.verse = 1; await loadChapter(); },
   verseNum: (el, d) => { S.bib.verse = +d.v; if (REMOTE) S.bibStep = 2; renderMain(); },
+  // clic sul testo: va in onda. Se si sta scegliendo il versetto per la scaletta, si seleziona soltanto
+  verseText: (el, d) => { act.verseNum(el, d); if (!S.replaceSlot) act.projVerse(); },
   projVerse: () => projVerseRef(S.bib.book, S.bib.chapter, S.bib.verse, [lang()].concat(S.settings.bible_extra_langs || [])),
   addVerse: async () => askWhere(await verseSlot(S.bib.book, S.bib.chapter, S.bib.verse)),
   recentVerse: async (el, d) => { Object.assign(S.bib, { book: +d.b, chapter: +d.c, verse: +d.v, testament: +d.b > 39 ? 'NT' : 'AT' }); await loadChapter(); projVerseRef(+d.b, +d.c, +d.v, [lang()].concat(S.settings.bible_extra_langs || [])); },
@@ -2218,6 +2241,7 @@ const act = {
   wrapYear: async (el, d) => { el.disabled = true; el.textContent = 'Un momento…'; await loadWrap(+d.v); },
   openWrap: () => { S.wrap = null; S.cat = 'riepilogo'; S.view = 'impostazioni'; closePops(); renderMain(); },
   projWrap: (el, d) => { const w = S.wrap, n = wrappedCards(w).length; setLive({ kind: 'wrapped', style: 'wrapped', file: 'wrapped:' + w.year, d: w, i: +d.i, count: n, label: 'Riepilogo ' + w.year, sub: 'Scheda ' + (+d.i + 1) + ' di ' + n }); },
+  idleClock: async (el, d) => { await setSetting('idle_clock', d.v); renderMain(); },
   clockToggle: async () => { await setSetting('clock_show', !clockOn()); renderDock(); if (S.view === 'impostazioni') renderMain(); },
   ptrToggle: () => { S.ptrOn = !S.ptrOn; setTimeout(() => $$('#detail [data-a="ptrToggle"]').forEach((b) => { b.classList.toggle('on', S.ptrOn); b.textContent = S.ptrOn ? 'Puntatore acceso' : 'Puntatore'; })); if (!S.ptrOn) { S.live.ptr = null; pushView(); } renderDock(); },
   mediaRename: (el, d) => { const m = S.media[+d.i]; S.renIdx = +d.i;

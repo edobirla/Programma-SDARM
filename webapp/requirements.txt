@@ -7,3 +7,4 @@ qrcode>=7.4.0
 certifi>=2024.0.0
 Pillow>=10.0.0
 pywebview>=5.0
+access-parser>=0.0.6

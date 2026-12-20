@@ -21,6 +21,7 @@ import queue
 import re
 import shutil
 import subprocess
+import tempfile
 import sys
 import threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -51,7 +52,7 @@ STATIC = os.path.join(ROOT, "webapp", "static")
 
 def hymn_links_default():
     """Inni corrispondenti tra innari (italiano, spagnolo, rumeno): la lista di base.
-    Se Edoardo la modifica nell'app, vale quella salvata in settings «hymn_links»."""
+    Se l'utente la modifica nell'app, vale quella salvata in settings «hymn_links»."""
     try:
         with open(os.path.join(ROOT, "webapp", "hymn_links.json"), encoding="utf-8") as f:
             return json.load(f)
@@ -59,7 +60,7 @@ def hymn_links_default():
         return []
 ASSETS = os.path.join(ROOT, "assets")
 PORT = int(os.environ.get("SDARM_PORT") or os.environ.get("PORT") or "8765")
-VERSION = "2.0.18"
+VERSION = "2.0.19"
 # identifica questa copia dell'app: l'avvio spegne i motori di versioni precedenti
 BUILD = str(int(os.path.getmtime(sys.executable if FROZEN else os.path.abspath(__file__))))
 AUDIO_EXT = (".mp3", ".m4a", ".wav", ".ogg", ".aac", ".flac")
@@ -450,6 +451,39 @@ def backup_to(folder):
     return dest
 
 
+def bible_langs():
+    """Lingue con le loro versioni; mine = aggiunta dall'utente (quelle dell'app tornano a ogni avvio, non si tolgono)."""
+    seed = os.path.join(ROOT, "bibles")
+    return [{"code": c, "label": bible.language_label(c), "active": bible.active_version_short(c),
+             "versions": [{"short": v.short, "full": v.full, "mine": not os.path.isfile(os.path.join(seed, os.path.basename(v.path)))}
+                          for v in bible._versions[c].values()]} for c in bible.languages()]
+
+
+def bible_import(src):
+    """File .bib di BibleShow → nuova versione (e lingua, se manca). Si converte a parte:
+    se il file è rovinato, le Bibbie che ci sono già restano come sono."""
+    from core.convert_bib import convert
+    tmp = tempfile.mkdtemp()
+    try:
+        r = convert(src, tmp)
+        if not r["verses"] or not r["books"]:
+            raise ValueError("nessun versetto")
+        shutil.move(r["out_path"], os.path.join(bible.dir, os.path.basename(r["out_path"])))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    bible.reload()
+    return r
+
+
+def bible_remove(code, short):
+    v = bible._versions.get(code, {}).get(short)
+    if not v or os.path.isfile(os.path.join(ROOT, "bibles", os.path.basename(v.path))):
+        return False
+    os.remove(v.path)
+    bible.reload()
+    return True
+
+
 def reload_all():
     settings.clear()
     settings.update(cfg.load())
@@ -745,7 +779,7 @@ import hmac   # noqa: E402
 import time   # noqa: E402
 _fails = {"n": 0, "until": 0.0}
 CLOUD_URL = "https://gestionale-programmi.web.app"     # pagina del telefono pubblicata su Firebase Hosting
-PHONE_BLOCKED = {"/api/library/import", "/api/pick", "/api/library/remove", "/api/hymn/export", "/api/backup/export", "/api/backup/import", "/api/migrate", "/api/update/install"}
+PHONE_BLOCKED = {"/api/library/import", "/api/pick", "/api/library/remove", "/api/hymn/export", "/api/backup/export", "/api/backup/import", "/api/migrate", "/api/update/install", "/api/bible/import", "/api/bible/remove"}
 
 
 def phone_token():
@@ -831,7 +865,7 @@ class Handler(BaseHTTPRequestHandler):
             "schedule": settings.get("schedule", []),
             "prayers": prayers_store.load(),
             "dbs": [{"path": d, "name": os.path.basename(R(d).rstrip("/")) or d, "exists": os.path.isdir(R(d))} for d in dbs],
-            "langs": [{"code": c, "label": bible.language_label(c)} for c in bible.languages()],
+            "langs": bible_langs(),
             "live": live,
             "hymn_links": hymn_links_default(),
             "topics": {k: v[0] for k, v in TOPICS.items()},
@@ -1110,6 +1144,8 @@ class Handler(BaseHTTPRequestHandler):
             for k, v in (data or {}).items():
                 if k not in ("schedule", "phone_secret") and (self._local() or k not in ("phone_pin", "phone_room", "phone_code")):
                     settings[k] = v
+            if "bible_versions" in data:
+                bible.load_active_from_settings(data["bible_versions"])
             save_settings()
             self._sync("settings")
             if "hymn_links" in data:      # le basi prese dagli inni collegati cambiano
@@ -1385,6 +1421,22 @@ class Handler(BaseHTTPRequestHandler):
             if b.get("kind") not in ("video", "audio") or not os.path.isfile(b.get("path", "")):
                 return self._json({"ok": False}, 400)
             return self._json({"ok": True, "path": import_into(b["kind"], b["path"])})
+        if p == "/api/bible/import":
+            src = pick("file", "Scegli la Bibbia (file .bib di BibleShow)", ["bib"])
+            if not src:
+                return self._json({})
+            try:
+                r = bible_import(src[0])
+            except Exception as ex:
+                print("Bibbia non importata:", ex)
+                return self._json({"error": "Questo file non si legge: serve una Bibbia .bib di BibleShow"})
+            self._sync("settings")
+            return self._json({"ok": True, "full": r["full"], "lang": bible.language_label(r["code"])})
+        if p == "/api/bible/remove":
+            b = self._body()
+            ok = bible_remove(b.get("code"), b.get("short"))
+            self._sync("settings")
+            return self._json({"ok": ok})
         if p == "/api/library/remove":
             target = R(self._body().get("path", ""))
             if target.startswith(os.path.join(DATA, "library") + os.sep) and os.path.exists(target):

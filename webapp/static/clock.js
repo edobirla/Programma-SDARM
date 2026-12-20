@@ -34,7 +34,7 @@
     const pic = async (src, r, mode, back, clip) => { if (window.NO_MEDIA || !r.w || !r.h) return;
       const p = await pixels(src); if (!p) return;
       const b = fitBox(r, p.r, mode); const seen = clip ? cut(b, clip) : b; if (back || full(seen)) flats.push({ p, b, back, even: deck }); else rects.push(seen); };   // a tutto schermo = sfondo
-    const url = (s) => { const m = /url\(["']?(.*?)["']?\)/.exec(s || ''); return m && m[1]; };
+    const url = (s) => { const m = /url\((["']?)(.*?)\1\)(?=,|$)/.exec(s || ''); return m && m[2]; };
     const walk = document.createTreeWalker($('#content'), NodeFilter.SHOW_TEXT), range = document.createRange();
     while (walk.nextNode()) if (walk.currentNode.data.trim()) { range.selectNodeContents(walk.currentNode); for (const r of range.getClientRects()) if (r.width && r.height) rects.push(R(r)); }
     const jobs = [];

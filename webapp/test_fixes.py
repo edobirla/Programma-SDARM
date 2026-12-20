@@ -128,9 +128,45 @@ def hymn_topics():
     assert all(k in topics.TOPICS for k in topics.topics_of("Amore di Dio", ["grande amore"], "", ""))
 
 
+
+def bible_versions():
+    """Aggiungere una versione .bib, usarla e toglierla; un file rovinato non tocca nulla."""
+    os.environ["SDARM_DATA_DIR"] = tmp
+    import server
+    from core.bible import BibleLibrary
+    d = os.path.join(tmp, "bibles")
+    os.makedirs(d)
+    shutil.copy2(os.path.join(ROOT, "bibles", "en_KJV.db"), os.path.join(d, "en_KJV.db"))
+    server.bible = BibleLibrary(d)
+    bad = os.path.join(tmp, "rotto.bib")
+    open(bad, "wb").write(b"non una Bibbia")
+    try:
+        server.bible_import(bad)
+        raise AssertionError("file rovinato accettato")
+    except AssertionError:
+        raise
+    except Exception:
+        pass
+    assert os.listdir(d) == ["en_KJV.db"] and server.bible.get_verse("en", 43, 3, 16)
+    r = server.bible_import(os.path.join(ROOT, "bibles", "NAA2017.bib"))
+    assert r["code"] == "pt" and server.bible.get_verse("pt", 43, 3, 16), r
+    con = __import__("sqlite3").connect(os.path.join(d, "en_KJV.db"))      # seconda versione inglese inventata
+    con.execute("UPDATE meta SET value='TEST' WHERE key='version_short'")
+    con.commit()
+    con.close()
+    os.rename(os.path.join(d, "en_KJV.db"), os.path.join(d, "en_TEST.db"))
+    shutil.copy2(os.path.join(ROOT, "bibles", "en_KJV.db"), os.path.join(d, "en_KJV.db"))
+    server.bible.reload()
+    server.bible.load_active_from_settings({"en": "TEST"})
+    en = next(x for x in server.bible_langs() if x["code"] == "en")
+    assert en["active"] == "TEST" and {v["short"]: v["mine"] for v in en["versions"]} == {"KJV": False, "TEST": True}, en
+    assert not server.bible_remove("en", "KJV") and server.bible_remove("en", "TEST")
+    assert server.bible.active_version_short("en") == "KJV" and server.bible.get_verse("en", 43, 3, 16)
+
+
 if __name__ == "__main__":
     try:
-        for t in (theme_picture_background, hymnal_style_ignores_hidden_master_white, size_per_slide, refs_in_another_language, closing_title_is_not_a_verse, amen_moves, hymn_topics):
+        for t in (theme_picture_background, hymnal_style_ignores_hidden_master_white, size_per_slide, refs_in_another_language, closing_title_is_not_a_verse, amen_moves, hymn_topics, bible_versions):
             t()
             print("ok", t.__name__)
     finally:

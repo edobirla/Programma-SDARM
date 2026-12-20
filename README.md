@@ -23,4 +23,4 @@ git tag -a v2.0.1 -m "Cosa cambia"
 git push origin v2.0.1
 ```
 
-GitHub costruisce l'app e crea la Release da solo. Dettagli tecnici in `HANDOFF.md`.
+GitHub costruisce l'app e crea la Release da solo.
